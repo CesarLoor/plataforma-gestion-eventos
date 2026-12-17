@@ -1,5 +1,6 @@
-// orders: órdenes, pago con la pasarela (simulada), webhook idempotente y reembolsos (RF12, RF14, RF15, RNF14, RN06, RN09, RN11)
-import { crearApp, crearDb, crearBus, migrar, tx, encolar, requiere, llamar, hmacValido, error, env, iniciar, conId } from '@plataforma/common';
+// orders: órdenes, pago con la pasarela (simulada), webhook idempotente, reembolsos y reclamos (RF12, RF14, RF15, RF30, RF33, RNF-14)
+import { crearApp, crearDb, crearBus, migrar, tx, encolar, requiere, verificada, llamar, hmacValido, error, env, iniciar, conId,
+  auditar, SISTEMA, MOTIVO, montoReembolso, aTiempoDeReembolso, sumarDiasHabiles } from '@plataforma/common';
 
 const INVENTORY = env('INVENTORY_URL', 'http://inventory:3000');
 const CATALOG = env('CATALOG_URL', 'http://catalog:3000');
@@ -29,7 +30,7 @@ CREATE TABLE IF NOT EXISTS ordenes (
   creado_en timestamptz NOT NULL DEFAULT now(),
   actualizado_en timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS ordenes_usuario ON ordenes (usuario_id);
--- RN06: el id del pago es la clave de idempotencia del webhook
+-- RNF-14: el id del pago es la clave de idempotencia del webhook
 CREATE TABLE IF NOT EXISTS pagos (
   id text PRIMARY KEY,
   orden_id uuid NOT NULL REFERENCES ordenes(id),
@@ -41,6 +42,20 @@ CREATE TABLE IF NOT EXISTS reembolsos (
   monto numeric(10,2) NOT NULL,
   motivo text NOT NULL,
   creado_en timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS reclamos (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  orden_id uuid NOT NULL UNIQUE REFERENCES ordenes(id),
+  motivo text NOT NULL,
+  estado text NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','APROBADO','RECHAZADO')),
+  porcentaje int,
+  vence_en timestamptz NOT NULL,
+  resuelto_por text,
+  resolucion text,
+  resuelto_en timestamptz,
+  creado_en timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS politicas (
+  evento_id uuid PRIMARY KEY,
+  porcentaje int NOT NULL CHECK (porcentaje BETWEEN 1 AND 100));
 `);
 
 const app = await crearApp('orders', 'Órdenes, pagos con pasarela simulada y reembolsos');
@@ -76,17 +91,18 @@ async function abrirCobro(c, orden) {
   return checkoutUrl;
 }
 
-async function reembolsar(c, orden, motivo) {
+async function reembolsar(c, orden, motivo, { porcentaje = 100, usuario = SISTEMA } = {}) {
+  const monto = montoReembolso(orden.total, porcentaje);
   const { rows: [pago] } = await c.query("SELECT id FROM pagos WHERE orden_id = $1 AND estado = 'APROBADO'", [orden.id]);
-  if (pago) await pasarela('/refunds', { paymentId: pago.id, monto: Number(orden.total), idempotencyKey: orden.id });
-  await c.query('INSERT INTO reembolsos (orden_id, monto, motivo) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [orden.id, orden.total, motivo]);
+  if (pago) await pasarela('/refunds', { paymentId: pago.id, monto, idempotencyKey: orden.id });
+  await c.query('INSERT INTO reembolsos (orden_id, monto, motivo) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [orden.id, monto, motivo]);
   await c.query("UPDATE ordenes SET estado = 'REEMBOLSADA', actualizado_en = now() WHERE id = $1", [orden.id]);
-  await encolar(c, 'orden.reembolsada', { ordenId: orden.id, eventoId: orden.evento_id, usuarioId: orden.usuario_id, monto: Number(orden.total), motivo, correo: orden.correo, nombre: orden.nombre });
-  app.log.info({ accion: 'reembolso', ordenId: orden.id, motivo }, 'acción crítica'); // RN10
+  await encolar(c, 'orden.reembolsada', { ordenId: orden.id, reservaId: orden.reserva_id, eventoId: orden.evento_id, usuarioId: orden.usuario_id, monto, motivo, correo: orden.correo, nombre: orden.nombre });
+  await auditar(c, usuario, 'REEMBOLSO', motivo, { ordenId: orden.id, eventoId: orden.evento_id, monto });
 }
 
 app.post('/orders', {
-  preHandler: requiere('ASISTENTE'),
+  preHandler: [requiere('ASISTENTE'), verificada],
   schema: {
     body: {
       type: 'object',
@@ -206,17 +222,78 @@ async function consultarPendientes() {
 }
 const temporizador = setInterval(() => consultarPendientes().catch((e) => app.log.error(e)), 15_000);
 
-await bus.suscribir(['reserva.expirada', 'evento.cancelado'], async ({ tipo, datos }, c) => {
+// RF30, RF33 · RN-09: el asistente pide el reembolso; lo resuelve el organizador y, vencido el plazo, el administrador
+app.post('/orders/:id/claim', {
+  preHandler: requiere('ASISTENTE'),
+  schema: { ...conId, body: { type: 'object', required: ['motivo'], properties: { motivo: MOTIVO } } },
+}, async (req, reply) => {
+  reply.code(201);
+  return tx(db, async (c) => {
+    const { rows: [o] } = await c.query('SELECT * FROM ordenes WHERE id = $1 AND usuario_id = $2 FOR UPDATE', [req.params.id, req.usuario.id]);
+    if (!o) throw error(404, 'Orden no encontrada');
+    if (o.estado !== 'PAGADA') throw error(409, 'Solo se puede pedir el reembolso de una orden pagada');
+    const { rows: [p] } = await c.query('SELECT porcentaje FROM politicas WHERE evento_id = $1', [o.evento_id]);
+    // Con un reembolso parcial ya autorizado no rige el límite de 48 h: el cambio lo hizo el organizador
+    if (!p && !aTiempoDeReembolso(o.evento.fecha)) throw error(409, 'No hay reembolso a pedido del asistente a menos de 48 horas del evento');
+    const { rows: [r] } = await c.query('INSERT INTO reclamos (orden_id, motivo, vence_en) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id, estado', [o.id, req.body.motivo, sumarDiasHabiles(new Date())]);
+    if (!r) throw error(409, 'Esta orden ya tiene una solicitud de reembolso');
+    if (!p) return r;
+    await reembolsar(c, o, req.body.motivo, { porcentaje: p.porcentaje, usuario: req.usuario });
+    await c.query("UPDATE reclamos SET estado = 'APROBADO', porcentaje = $2, resuelto_por = 'Sistema', resolucion = 'Reembolso parcial autorizado por cambio de fecha o lugar', resuelto_en = now() WHERE id = $1", [r.id, p.porcentaje]);
+    return { id: r.id, estado: 'APROBADO', porcentaje: p.porcentaje };
+  });
+});
+
+app.get('/claims', { preHandler: requiere('ORGANIZADOR', 'ADMIN') }, async (req) => {
+  const { rows } = await db.query(`
+    SELECT r.id, r.estado, r.motivo, r.porcentaje, r.vence_en AS "venceEn", r.vence_en < now() AS vencido, r.resolucion,
+           r.creado_en AS "creadoEn", o.id AS "ordenId", o.total::float, o.evento->>'titulo' AS evento
+      FROM reclamos r JOIN ordenes o ON o.id = r.orden_id
+     WHERE $1::boolean OR o.evento->>'organizadorId' = $2
+     ORDER BY (r.estado = 'PENDIENTE') DESC, r.creado_en LIMIT 200`, [req.usuario.rol === 'ADMIN', req.usuario.id]);
+  return rows;
+});
+
+app.post('/claims/:id/resolve', {
+  preHandler: requiere('ORGANIZADOR', 'ADMIN'),
+  schema: { ...conId, body: { type: 'object', required: ['aprobar', 'motivo'], properties: { aprobar: { type: 'boolean' }, porcentaje: { type: 'integer', minimum: 1, maximum: 100, default: 100 }, motivo: MOTIVO } } },
+}, async (req) => {
+  const { aprobar, porcentaje, motivo } = req.body;
+  return tx(db, async (c) => {
+    const { rows: [r] } = await c.query('SELECT * FROM reclamos WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const { rows: [o] } = r ? await c.query('SELECT * FROM ordenes WHERE id = $1 FOR UPDATE', [r.orden_id]) : { rows: [] };
+    if (!o || (req.usuario.rol !== 'ADMIN' && o.evento.organizadorId !== req.usuario.id)) throw error(404, 'Reclamo no encontrado');
+    if (r.estado !== 'PENDIENTE') throw error(409, 'El reclamo ya fue resuelto y no se reabre');
+    const estado = aprobar ? 'APROBADO' : 'RECHAZADO';
+    if (aprobar) {
+      if (o.estado !== 'PAGADA') throw error(409, 'La orden ya no está pagada');
+      await reembolsar(c, o, motivo, { porcentaje, usuario: req.usuario });
+    } else {
+      await auditar(c, req.usuario, 'RECHAZAR_RECLAMO', motivo, { reclamoId: r.id, ordenId: o.id });
+    }
+    await c.query('UPDATE reclamos SET estado = $2, porcentaje = $3, resuelto_por = $4, resolucion = $5, resuelto_en = now() WHERE id = $1', [r.id, estado, aprobar ? porcentaje : null, req.usuario.nombre, motivo]);
+    return { id: r.id, estado };
+  });
+});
+
+await bus.suscribir(['reserva.expirada', 'evento.cancelado', 'evento.reembolso_parcial', 'evento.modificado'], async ({ tipo, datos }, c) => {
   if (tipo === 'reserva.expirada') {
     await c.query("UPDATE ordenes SET estado = 'EXPIRADA', actualizado_en = now() WHERE reserva_id = $1 AND estado IN ('PENDIENTE_PAGO','PAGO_FALLIDO')", [datos.reservaId]);
-    return;
+  } else if (tipo === 'evento.reembolso_parcial') {
+    await c.query('INSERT INTO politicas (evento_id, porcentaje) VALUES ($1, $2) ON CONFLICT (evento_id) DO UPDATE SET porcentaje = excluded.porcentaje', [datos.eventoId, datos.porcentaje]);
+  } else if (tipo === 'evento.modificado') {
+    // El límite de 48 h usa la fecha vigente
+    await c.query('UPDATE ordenes SET evento = evento || $2::jsonb WHERE evento_id = $1', [datos.eventoId, JSON.stringify({ titulo: datos.titulo, fecha: datos.fecha, lugar: datos.lugar, ciudad: datos.ciudad })]);
+  } else {
+    // Cancelar el evento reembolsa todas sus órdenes pagadas (RF15)
+    const { rows } = await c.query("SELECT * FROM ordenes WHERE evento_id = $1 AND estado = 'PAGADA' FOR UPDATE", [datos.eventoId]);
+    for (const o of rows) await reembolsar(c, o, `Evento cancelado: ${datos.motivo}`);
+    await c.query("UPDATE reclamos SET estado = 'APROBADO', porcentaje = 100, resuelto_por = 'Sistema', resolucion = 'Evento cancelado', resuelto_en = now() WHERE estado = 'PENDIENTE' AND orden_id IN (SELECT id FROM ordenes WHERE evento_id = $1)", [datos.eventoId]);
   }
-  // RN07: cancelar el evento reembolsa todas sus órdenes pagadas
-  const { rows } = await c.query("SELECT * FROM ordenes WHERE evento_id = $1 AND estado = 'PAGADA' FOR UPDATE", [datos.eventoId]);
-  for (const o of rows) await reembolsar(c, o, 'Evento cancelado por el organizador');
 });
 
 await iniciar(app, async () => {
   clearInterval(temporizador);
   await bus.cerrar();
 });
+export default app;

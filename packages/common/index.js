@@ -7,6 +7,8 @@ import pg from 'pg';
 import { connect, JSONCodec, AckPolicy, DeliverPolicy, nanos } from 'nats';
 import { SignJWT, jwtVerify } from 'jose';
 
+export * from './reglas.js';
+
 export function env(nombre, porDefecto) {
   const valor = process.env[nombre] || porDefecto;
   if (valor === undefined) throw new Error(`Falta la variable de entorno ${nombre}`);
@@ -19,6 +21,8 @@ export const clavePrivada = (nombre) => crypto.createPrivateKey(pem(nombre));
 export const clavePublica = (nombre) => crypto.createPublicKey(pem(nombre));
 
 export const error = (codigo, mensaje) => Object.assign(new Error(mensaje), { statusCode: codigo });
+// RNF-13: ninguna acción crítica se ejecuta sin un motivo escrito
+export const MOTIVO = { type: 'string', minLength: 5, maxLength: 300, pattern: '\\S' };
 export const conId = { params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } };
 
 // ---------- HTTP ----------
@@ -50,10 +54,10 @@ export async function crearApp(nombre, descripcion) {
 }
 
 export async function iniciar(app, alCerrar = async () => {}) {
+  app.addHook('onClose', async () => alCerrar()); // las pruebas cierran con app.close()
   await app.listen({ host: '0.0.0.0', port: Number(env('PORT', 3000)) });
   const cerrar = async () => {
     await app.close();
-    await alCerrar();
     process.exit(0);
   };
   process.once('SIGTERM', cerrar);
@@ -96,6 +100,11 @@ export async function tx(db, fn) {
 // Outbox: el evento se guarda en la misma transacción que el cambio de estado
 export const encolar = (c, tipo, datos) => c.query('INSERT INTO outbox (tipo, datos) VALUES ($1, $2)', [tipo, datos]);
 
+// RF28: la acción crítica viaja por el outbox, en la misma transacción que la ejecuta, hasta la bitácora de auth
+export const SISTEMA = { id: null, nombre: 'Sistema', rol: 'SISTEMA' };
+export const auditar = (c, usuario, accion, motivo, detalle = {}) =>
+  encolar(c, 'accion.critica', { usuarioId: usuario.id, nombre: usuario.nombre, rol: usuario.rol, accion, motivo, detalle });
+
 // ---------- Mensajería (NATS JetStream) ----------
 
 const jc = JSONCodec();
@@ -121,7 +130,8 @@ export async function crearBus(nombre, db, log) {
       for (const r of rows) {
         const sobre = { id: r.id, tipo: r.tipo, version: 1, ocurridoEn: r.creado_en, datos: r.datos };
         await js.publish(`dominio.${r.tipo}`, jc.encode(sobre), { msgID: r.id });
-        await db.query('UPDATE outbox SET publicado_en = now() WHERE id = $1', [r.id]);
+        // El token de los enlaces de correo no se conserva en la base una vez publicado
+        await db.query("UPDATE outbox SET publicado_en = now(), datos = datos - 'token' WHERE id = $1", [r.id]);
       }
     } catch (e) {
       log.error({ err: e }, 'relay del outbox');
@@ -180,7 +190,7 @@ export async function usuarioDe(req) {
   publicaAuth ??= clavePublica('AUTH_PUBLIC_KEY');
   try {
     const { payload } = await jwtVerify(h.slice(7), publicaAuth, { issuer: 'auth', audience: 'plataforma', algorithms: ['EdDSA'] });
-    return { id: payload.sub, rol: payload.rol, nombre: payload.nombre, correo: payload.correo };
+    return { id: payload.sub, rol: payload.rol, nombre: payload.nombre, correo: payload.correo, verificado: payload.verificado === true };
   } catch {
     throw error(401, 'Sesión no válida o vencida');
   }
@@ -190,6 +200,11 @@ export async function usuarioDe(req) {
 export const requiere = (...roles) => async (req) => {
   req.usuario = await usuarioDe(req);
   if (roles.length && !roles.includes(req.usuario.rol)) throw error(403, 'No tienes permiso para esta acción');
+};
+
+// RN-11: una cuenta sin verificar no puede comprar ni publicar. Va después de requiere()
+export const verificada = async (req) => {
+  if (!req.usuario.verificado) throw error(403, 'Verifica tu correo para continuar: abre el enlace que te enviamos');
 };
 
 // Llamadas entre servicios: JWT HS256 de 60 s con aud=internal y sub=<servicio que llama>

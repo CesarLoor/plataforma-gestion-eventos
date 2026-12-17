@@ -1,5 +1,5 @@
-// inventory: cupos, reservas temporales y liberación automática, sin sobreventa (RF07-RF10, RN01-RN03, RN12)
-import { crearApp, crearDb, crearBus, migrar, tx, encolar, requiere, soloServicios, error, env, iniciar, conId } from '@plataforma/common';
+// inventory: cupos, reservas temporales y liberación automática, sin sobreventa (RF07-RF10, RF29, RN-01, RN-02)
+import { crearApp, crearDb, crearBus, migrar, tx, encolar, requiere, verificada, soloServicios, error, env, iniciar, conId } from '@plataforma/common';
 
 const RESERVA_MINUTOS = Number(env('RESERVA_MINUTOS', 10));
 const db = crearDb();
@@ -48,6 +48,7 @@ CREATE FUNCTION reservar(p_usuario uuid, p_evento uuid, p_tipos uuid[], p_cantid
 RETURNS TABLE (id uuid, estado text, expira_en timestamptz, motivo text) LANGUAGE plpgsql AS $$
 #variable_conflict use_column
 DECLARE
+  v_anterior uuid;
   v_id uuid;
   v_nombre text;
   v_disponible int;
@@ -55,7 +56,14 @@ BEGIN
   -- El bloqueo del cupo se libera sin esperar el fsync. Una caída podría perder una reserva recién hecha,
   -- pero siempre junto con su descuento (son atómicos): nunca hay sobreventa, a lo sumo se reserva de nuevo.
   PERFORM set_config('synchronous_commit', 'off', true);
+  -- Serializa las reservas del mismo asistente en el mismo evento (no afecta a los demás)
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_usuario::text || p_evento::text, 0));
   BEGIN
+    -- RF08: una sola reserva activa por asistente y evento; la anterior libera sus cupos (si la nueva falla, se conserva)
+    FOR v_anterior IN UPDATE reservas SET estado = 'CANCELADA' WHERE usuario_id = p_usuario AND evento_id = p_evento AND estado = 'ACTIVA' RETURNING reservas.id LOOP
+      UPDATE cupos SET disponible = disponible + i.cantidad FROM reserva_items i WHERE i.reserva_id = v_anterior AND i.tipo_entrada_id = cupos.tipo_entrada_id;
+      INSERT INTO outbox (tipo, datos) VALUES ('reserva.expirada', jsonb_build_object('reservaId', v_anterior));
+    END LOOP;
     INSERT INTO reservas (usuario_id, evento_id, expira_en) VALUES (p_usuario, p_evento, now() + make_interval(mins => p_minutos)) RETURNING reservas.id INTO v_id;
     FOR i IN 1 .. array_length(p_tipos, 1) LOOP
       UPDATE cupos SET disponible = disponible - p_cantidades[i]
@@ -91,7 +99,7 @@ app.get('/availability', {
 });
 
 app.post('/reservations', {
-  preHandler: requiere('ASISTENTE'),
+  preHandler: [requiere('ASISTENTE'), verificada],
   schema: {
     body: {
       type: 'object',
@@ -141,11 +149,25 @@ app.post('/internal/reservations/:id/confirm', {
 }, async (req) => {
   const { rows: [r] } = await db.query(`
     UPDATE reservas SET estado = 'CONFIRMADA', orden_id = $2
-     WHERE id = $1 AND estado = 'ACTIVA' AND expira_en > now() RETURNING estado`, [req.params.id, req.body.ordenId]);
+     WHERE id = $1 AND estado = 'ACTIVA' AND expira_en > now()
+       AND NOT EXISTS (SELECT 1 FROM reserva_items i JOIN cupos c USING (tipo_entrada_id) WHERE i.reserva_id = $1 AND NOT c.activo)
+     RETURNING estado`, [req.params.id, req.body.ordenId]);
   if (r) return r;
   const { rows: [actual] } = await db.query('SELECT estado, orden_id FROM reservas WHERE id = $1', [req.params.id]);
   if (actual?.estado === 'CONFIRMADA' && actual.orden_id === req.body.ordenId) return { estado: 'CONFIRMADA' };
   throw error(409, actual ? `La reserva está ${actual.estado}` : 'Reserva no encontrada');
+});
+
+// RF29 · RN-08: subir o bajar el cupo sin quedar nunca por debajo de lo vendido o reservado (una sola sentencia)
+app.put('/internal/cupos/:id', {
+  preHandler: soloServicios('catalog'),
+  schema: { ...conId, body: { type: 'object', required: ['cupo'], properties: { cupo: { type: 'integer', minimum: 1 } } } },
+}, async (req) => {
+  const { rows: [r] } = await db.query('UPDATE cupos SET disponible = disponible + ($2 - cupo), cupo = $2 WHERE tipo_entrada_id = $1 AND disponible + ($2 - cupo) >= 0 RETURNING cupo, disponible', [req.params.id, req.body.cupo]);
+  if (r) return r;
+  const { rows: [actual] } = await db.query('SELECT cupo - disponible AS minimo FROM cupos WHERE tipo_entrada_id = $1', [req.params.id]);
+  if (!actual) throw error(404, 'Tipo de entrada no encontrado');
+  throw error(409, `No puedes bajar de ${actual.minimo}: ya están vendidas o reservadas`);
 });
 
 // RN01: libera las reservas vencidas y devuelve sus cupos
@@ -165,14 +187,18 @@ async function expirarVencidas() {
 }
 const temporizador = setInterval(() => expirarVencidas().catch((e) => app.log.error(e)), 15_000);
 
-await bus.suscribir(['evento.publicado', 'evento.cancelado'], async ({ tipo, datos }, c) => {
+await bus.suscribir(['evento.publicado', 'evento.cancelado', 'evento.suspendido', 'evento.reanudado', 'orden.reembolsada'], async ({ tipo, datos }, c) => {
   if (tipo === 'evento.publicado') {
     for (const t of datos.tiposEntrada) {
       await c.query('INSERT INTO cupos (tipo_entrada_id, evento_id, nombre, cupo, disponible, venta_desde, venta_hasta) VALUES ($1, $2, $3, $4, $4, $5, $6) ON CONFLICT DO NOTHING',
         [t.id, datos.eventoId, t.nombre, t.cupo, t.ventaDesde, t.ventaHasta]);
     }
+  } else if (tipo === 'orden.reembolsada') {
+    // Las entradas devueltas vuelven a la venta (una reserva ya vencida no está CONFIRMADA: no se libera dos veces)
+    const { rowCount } = await c.query("UPDATE reservas SET estado = 'CANCELADA' WHERE id = $1 AND estado = 'CONFIRMADA'", [datos.reservaId ?? null]);
+    if (rowCount) await c.query('UPDATE cupos SET disponible = disponible + i.cantidad FROM reserva_items i WHERE i.reserva_id = $1 AND i.tipo_entrada_id = cupos.tipo_entrada_id', [datos.reservaId]);
   } else {
-    await c.query('UPDATE cupos SET activo = false WHERE evento_id = $1', [datos.eventoId]);
+    await c.query('UPDATE cupos SET activo = $2 WHERE evento_id = $1', [datos.eventoId, tipo === 'evento.reanudado']);
   }
 });
 
@@ -180,3 +206,4 @@ await iniciar(app, async () => {
   clearInterval(temporizador);
   await bus.cerrar();
 });
+export default app;

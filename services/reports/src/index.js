@@ -1,5 +1,5 @@
 // reports: proyección de ventas, recaudado, aforo e ingresos para el panel del organizador; exportación CSV (RF25, RF26)
-import { crearApp, crearDb, crearBus, migrar, requiere, error, iniciar, conId } from '@plataforma/common';
+import { crearApp, crearDb, crearBus, migrar, requiere, error, iniciar, conId, csv, filasVentas } from '@plataforma/common';
 
 const db = crearDb();
 const ORG = '00000000-0000-4000-8000-000000000002';
@@ -73,28 +73,33 @@ app.get('/events/:id/dashboard', { preHandler: requiere('ORGANIZADOR', 'ADMIN'),
   };
 });
 
-// Exportación sin datos personales de los compradores (LOPDP): solo orden, fecha, entradas y montos
+// Exportación sin datos personales de los compradores (LOPDP): orden, fecha, tipo, cantidad y total
 app.get('/events/:id/export.csv', { preHandler: requiere('ORGANIZADOR', 'ADMIN'), schema: conId }, async (req, reply) => {
   const e = await eventoPropio(req.params.id, req.usuario);
-  const { rows } = await db.query('SELECT orden_id, pagada_en, estado, entradas, total::float FROM ordenes WHERE evento_id = $1 ORDER BY pagada_en', [e.evento_id]);
-  const csv = ['orden,fecha,estado,entradas,total', ...rows.map((o) => [o.orden_id, o.pagada_en.toISOString(), o.estado, o.entradas, o.total.toFixed(2)].join(','))].join('\n');
-  reply.header('content-disposition', `attachment; filename="ventas-${e.evento_id}.csv"`).type('text/csv; charset=utf-8').send(csv);
+  const { rows } = await db.query('SELECT orden_id, pagada_en, estado, total::float, items FROM ordenes WHERE evento_id = $1 ORDER BY pagada_en', [e.evento_id]);
+  const salida = csv([['orden', 'fecha', 'estado', 'tipo', 'cantidad', 'total'], ...filasVentas(rows)]);
+  reply.header('content-disposition', `attachment; filename="ventas-${e.evento_id}.csv"`).type('text/csv; charset=utf-8').send(salida);
 });
 
-await bus.suscribir(['evento.publicado', 'orden.pagada', 'orden.reembolsada', 'ingreso.registrado'], async ({ tipo, datos }, c) => {
+await bus.suscribir(['evento.publicado', 'evento.modificado', 'evento.cupo_cambiado', 'orden.pagada', 'orden.reembolsada', 'ingreso.registrado'], async ({ tipo, datos }, c) => {
   if (tipo === 'evento.publicado') {
     await c.query('INSERT INTO eventos (evento_id, organizador_id, titulo) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [datos.eventoId, datos.organizadorId, datos.titulo]);
     for (const t of datos.tiposEntrada) {
       await c.query('INSERT INTO ventas (tipo_entrada_id, evento_id, nombre, precio, cupo) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING', [t.id, datos.eventoId, t.nombre, t.precio, t.cupo]);
     }
+  } else if (tipo === 'evento.modificado') {
+    await c.query('UPDATE eventos SET titulo = $2 WHERE evento_id = $1', [datos.eventoId, datos.titulo]);
+  } else if (tipo === 'evento.cupo_cambiado') {
+    await c.query('UPDATE ventas SET cupo = $2 WHERE tipo_entrada_id = $1', [datos.tipoEntradaId, datos.cupo]);
   } else if (tipo === 'orden.pagada') {
     const entradas = datos.items.reduce((s, i) => s + i.cantidad, 0);
     await c.query("INSERT INTO ordenes VALUES ($1, $2, $3, $4, 'PAGADA', $5, now()) ON CONFLICT DO NOTHING", [datos.ordenId, datos.eventoId, entradas, datos.total, JSON.stringify(datos.items)]);
     await c.query('UPDATE eventos SET recaudado = recaudado + $2 WHERE evento_id = $1', [datos.eventoId, datos.total]);
     for (const i of datos.items) await c.query('UPDATE ventas SET vendidas = vendidas + $2 WHERE tipo_entrada_id = $1', [i.tipoEntradaId, i.cantidad]);
   } else if (tipo === 'orden.reembolsada') {
-    const { rows: [o] } = await c.query("UPDATE ordenes SET estado = 'REEMBOLSADA' WHERE orden_id = $1 AND estado = 'PAGADA' RETURNING items, total", [datos.ordenId]);
-    if (o) await c.query('UPDATE eventos SET recaudado = recaudado - $2 WHERE evento_id = $1', [datos.eventoId, o.total]);
+    const { rows: [o] } = await c.query("UPDATE ordenes SET estado = 'REEMBOLSADA' WHERE orden_id = $1 AND estado = 'PAGADA' RETURNING items", [datos.ordenId]);
+    // Se descuenta lo realmente devuelto (un reembolso parcial deja el resto como recaudado)
+    if (o) await c.query('UPDATE eventos SET recaudado = recaudado - $2 WHERE evento_id = $1', [datos.eventoId, datos.monto]);
     for (const i of o?.items ?? []) await c.query('UPDATE ventas SET vendidas = vendidas - $2 WHERE tipo_entrada_id = $1', [i.tipoEntradaId, i.cantidad]);
   } else {
     await c.query('UPDATE eventos SET ingresos = ingresos + 1 WHERE evento_id = $1', [datos.eventoId]);
@@ -103,3 +108,4 @@ await bus.suscribir(['evento.publicado', 'orden.pagada', 'orden.reembolsada', 'i
 });
 
 await iniciar(app, bus.cerrar);
+export default app;
