@@ -27,7 +27,7 @@ Object.assign(process.env, {
   PAYMENT_WEBHOOK_SECRET: crypto.randomUUID(),
   PAYMENT_API_KEY: crypto.randomUUID(),
   PUBLIC_URL: 'https://pruebas.local',
-  SEED_PASSWORD: 'Clave-de-pruebas-1',
+  SEED_PASSWORD: crypto.randomUUID(),
 });
 
 export async function levantar(nombre, importar) {
