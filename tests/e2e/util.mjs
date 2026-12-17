@@ -11,7 +11,7 @@ export const SERV = {
   tickets: 'http://tickets:3000',
   checkin: 'http://checkin:3000',
   reports: 'http://reports:3000',
-  mailpit: 'http://plataforma-eventos-mailpit-1:8025',
+  mailpit: process.env.MAILPIT_URL ?? 'http://mailpit:8025', // otra dirección si en tu equipo choca con otro Mailpit
 };
 
 export async function http(metodo, url, { token, body, headers = {}, crudo } = {}) {

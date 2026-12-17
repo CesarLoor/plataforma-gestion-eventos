@@ -118,7 +118,7 @@ services:
     environment:
       DATABASE_URL: postgres://notifications:${DB_PASS_NOTIFICATIONS}@postgres:5432/notifications
       NATS_URL: nats://nats:4222
-      SMTP_HOST: ${SMTP_HOST:-plataforma-eventos-mailpit-1}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
 
   reports:
     <<: *servicio
