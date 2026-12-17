@@ -88,7 +88,7 @@ No vuelvas a ejecutar `npm run env` sobre un `.env` existente: con `--force` cam
 | Servicio | Dirección o comando |
 |---|---|
 | 🖥️ Aplicación web | **https://localhost** |
-| 📧 Correos de prueba (Mailpit) | http://localhost:8025 |
+| 📧 Correos de prueba (Mailpit): verificación, recuperación y comprobantes | http://localhost:8025 (o el puerto de `MAILPIT_PORT` en `.env`, si el 8025 está ocupado) |
 | 📘 Documentación OpenAPI de cada servicio | Comando siguiente |
 
 > ⚠️ **Nota:** En el entorno local, el certificado HTTPS es autofirmado. Acepta la advertencia de seguridad del navegador para acceder a la aplicación.
@@ -160,36 +160,19 @@ El asistente ve sus tickets en **Mis tickets** aunque no tenga conexión, porque
 
 ## Pruebas
 
-```bash
-npm run lint && npm test        # lint y pruebas unitarias (firma del QR y del webhook)
-npm run pruebas                 # dentro de Docker: concurrencia (200 usuarios, cupo 50) y flujo completo
-```
+Siguen la **pirámide de pruebas**: muchas unitarias y rápidas, menos de integración y muy pocas de extremo a extremo.
 
-`npm run pruebas` comprueba lo siguiente:
+| Capa | Pruebas | Proporción (referencia) | Qué cubre | Comando |
+|---|---|---|---|---|
+| Unitarias | 97 | 70 % (~70 %) | Reglas de negocio puras, sesión y roles, firmas, validación sin conexión | `npm test` |
+| Integración | 31 | 22 % (~20 %) | Cada servicio con Postgres, NATS y correo reales | `npm run test:integracion` |
+| Extremo a extremo | 11 | 8 % (~10 %) | Recorridos críticos PR-01 a PR-06 y 200 compradores sobre 50 cupos | `npm run pruebas` |
 
-| Área | Qué se verifica |
-|---|---|
-| Concurrencia | Exactamente 50 reservas, 0 sobreventas y p95 < 500 ms (RNF01-RNF03) |
-| Pagos | Un webhook repetido no duplica tickets ni correos (RNF14) |
-| Acceso a datos | Sin IDOR en órdenes, reservas y tickets (V1) |
-| Ingreso | Ingreso único; un QR alterado o de otro evento se rechaza (RN05, RNF07); la sincronización detecta duplicados (R10) |
-| Cuentas y servicios | Bloqueo tras 3 intentos fallidos (RNF05); las rutas internas requieren token de servicio (V6) |
+- `npm run test:piramide` cuenta las pruebas de cada capa y falla si la pirámide se invierte.
+- La integración exige **≥ 70 % de cobertura de líneas en cada servicio** (RNF11); hoy el total es 95 %.
+- La proporción 70/20/10 es una guía que se atribuye a Google; la idea de fondo es la de Mike Cohn y Martin Fowler: cuanto más arriba, menos pruebas, porque son lentas y frágiles. Referencias: [Test Pyramid](https://martinfowler.com/bliki/TestPyramid.html) y [Just Say No to More End-to-End Tests](https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html).
 
-### Resultados
-
-| Prueba | Resultado | Meta |
-|---|---|---|
-| Unitarias (Vitest) | 5 de 5 correctas | — |
-| Concurrencia: 200 usuarios reservan a la vez un cupo de 50 | **50** reservas, **150** rechazos, **0** sobreventas, 0 errores 5xx | Cero sobreventas (RNF03, OE1) |
-| Tiempo de respuesta en esa prueba (p95) | 415 ms en local · 462 ms en GitHub Actions | < 500 ms (RNF01) |
-| Flujo completo y seguridad | **27 de 27** comprobaciones correctas | Todas |
-| Escaneo de secretos (gitleaks) | Sin hallazgos | 0 |
-| Dependencias de producción (`npm audit`) | 0 vulnerabilidades | 0 altas o críticas |
-| Imágenes Docker (Trivy) | 0 vulnerabilidades críticas en los 10 servicios (la PWA tras actualizar OpenSSL) | 0 críticas (OE6) |
-
-Prueba con usuarios reales en el servidor: una persona intentó agotar dos eventos comprando 112 entradas en 8 órdenes. El sistema vendió exactamente lo disponible (38 General y 4 VIP en un evento; 30 en otro tipo), emitió 112 tickets y no repitió ningún cobro.
-
-Las pruebas de concurrencia y de flujo corren en cada push dentro del pipeline (`.github/workflows/ci.yml`).
+**Pipeline** (`.github/workflows/ci.yml`): lint y unitarias → integración y cobertura → imágenes con Trivy y extremo a extremo en paralelo → despliegue. Gitleaks corre aparte. Si una capa falla, las siguientes no se ejecutan.
 
 ## Trazabilidad
 
@@ -227,7 +210,7 @@ Cada vulnerabilidad identificada (V1 a V8) tiene su control, alineado con el **O
 - `infra/deploy/crear-ec2.sh` crea el servidor con IaC mínima: grupo de seguridad, clave SSH, EC2 con Docker, IP elástica y EC2 Instance Connect Endpoint.
 - El puerto 22 no queda abierto a internet; se entra con `ssh eventos-ec2`.
 - En el servidor hay que generar el `.env` con `node scripts/generar-env.mjs --domain <ip-con-guiones>.sslip.io` para obtener el certificado de Let's Encrypt.
-- El job `desplegar` del pipeline está preparado y se habilita con la variable `DESPLIEGUE_HABILITADO`.
+- El job `desplegar` del pipeline está preparado y se habilita al definir la variable `EC2_INSTANCE_ID`.
 
 ## Documentación
 
