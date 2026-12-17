@@ -30,10 +30,12 @@ export default function Catalogo() {
 
   return (
     <div className="pantalla">
-      <div className="cabecera">
-        <h1 className="titulo">Eventos cerca</h1>
-        <span className="sub" style={{ fontSize: 14, fontWeight: 600 }}>Ecuador</span>
-      </div>
+      <section className="catalogo-intro" aria-labelledby="titulo-catalogo">
+        <span className="etiqueta">Descubre experiencias</span>
+        <h1 id="titulo-catalogo">Eventos cerca de ti</h1>
+        <p>Encuentra música, gastronomía y planes para disfrutar en tu ciudad.</p>
+        <span className="ubicacion">Ecuador</span>
+      </section>
       <div className="buscador">
         <label htmlFor="buscar" className="oculto">Buscar eventos</label>
         <Icono nombre="buscar" />

@@ -27,5 +27,5 @@ export default defineConfig({
       },
     }),
   ],
-  server: { proxy: { '/api': { target: 'https://localhost', secure: false }, '/pasarela': { target: 'https://localhost', secure: false } } },
+  server: { proxy: { '/api': { target: 'https://localhost', secure: false, changeOrigin: true }, '/pasarela': { target: 'https://localhost', secure: false, changeOrigin: true } } },
 });
