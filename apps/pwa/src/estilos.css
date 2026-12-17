@@ -163,6 +163,41 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .tarjeta { overflow-wrap: anywhere; }
 
+/* ---------- Publicidad de demostración y diseño del evento ---------- */
+.anuncio { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 20px; border: 1px solid transparent; }
+.anuncio-icono { flex-shrink: 0; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.7); }
+.anuncio-texto { display: flex; flex-direction: column; flex: 1 1 150px; gap: 3px; min-width: 0; font-size: 14px; line-height: 1.35; }
+.anuncio-texto strong { font-family: var(--display); font-size: 18px; letter-spacing: -0.3px; }
+.anuncio-etiqueta { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; opacity: 0.8; }
+.anuncio-accion { margin-left: auto; flex-shrink: 0; padding: 9px 14px; border-radius: 999px; background: var(--tinta); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.anuncio.tono-ambar { background: linear-gradient(120deg, #FFF3D1, #FFE7A3); border-color: #F3D27A; color: #4A3000; }
+.anuncio.tono-verde { background: linear-gradient(120deg, #DDF5E6, #BFEBD0); border-color: #9DD8B5; color: #0A3D22; }
+.anuncio.tono-azul { background: linear-gradient(120deg, #E6E9FF, #CFD5FF); border-color: #B5BEF5; color: #1C2170; }
+.anuncio.linea { padding: 10px 14px; border-radius: 14px; gap: 10px; }
+.anuncio.linea .anuncio-icono { width: 36px; height: 36px; border-radius: 10px; }
+.anuncio.linea strong { font-size: 15px; }
+@media (max-width: 520px) { .anuncio.banner { flex-wrap: wrap; } .anuncio-accion { margin-left: 66px; } }
+
+.patrocinadores { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 1px solid var(--borde); border-radius: 20px; background: var(--superficie); }
+.patrocinadores ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.patrocinadores li { padding: 7px 14px; border-radius: 999px; background: var(--fondo); border: 1px solid var(--borde); font-size: 13px; font-weight: 700; color: var(--tinta-2); }
+
+.fecha-chip { position: absolute; left: 14px; top: 14px; display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 6px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.95); color: var(--tinta); font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; line-height: 1.1; }
+.fecha-chip strong { font-family: var(--display); font-size: 20px; letter-spacing: 0; }
+.banda.portada { background-image: radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.22), transparent 40%), linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.28)); }
+.portada-categoria { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px); font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+.datos-evento { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.dato { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 16px; background: var(--superficie); }
+.dato > svg { flex-shrink: 0; width: 38px; height: 38px; padding: 9px; border-radius: 12px; background: var(--acento-suave); color: var(--acento-oscuro); }
+.dato span { display: flex; flex-direction: column; font-size: 13px; color: var(--tenue); }
+.dato strong { font-size: 14px; color: var(--tinta); }
+.dato strong::first-letter { text-transform: uppercase; }
+.banda.agotado .fecha-chip { display: none; }
+.garantias { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.garantias li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--ok-suave); color: var(--ok-texto); font-size: 12.5px; font-weight: 600; }
+.tipo { border-radius: 18px; padding: 14px 16px; transition: border-color 0.15s, box-shadow 0.15s; }
+.tipo.elegido { box-shadow: 0 8px 22px rgba(79, 70, 229, 0.14); background: linear-gradient(120deg, #FFFFFF, var(--acento-suave)); }
+
 /* ---------- Estructuras compartidas por móvil y escritorio ---------- */
 .nav .nav-marca { display: none; }
 .acceso, .acceso > div { display: flex; flex-direction: column; gap: 16px; }

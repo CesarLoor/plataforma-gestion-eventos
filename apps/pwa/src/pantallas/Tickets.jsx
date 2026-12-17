@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { api, fechaCorta } from '../api.js';
 import { guardarTickets, ticketsGuardados } from '../offline.js';
 import { Alerta, Icono, Sello } from '../comunes.jsx';
+import { Anuncio } from '../anuncios.jsx';
 
 const ESTADOS = { VALIDO: ['solida', 'Válido · sin usar'], USADO: ['gris', 'Ya usado'], INVALIDADO: ['roja', 'Anulado'] };
 
@@ -73,6 +74,7 @@ export default function Tickets({ usuario }) {
         const mismos = tickets.filter((x) => x.eventoId === t.eventoId);
         return <Ticket key={t.id} t={t} n={mismos.indexOf(t) + 1} total={mismos.length} />;
       })}</div>
+      {tickets?.length > 0 && <Anuncio id="bici" />}
       <Sello suave lineas={[
         ['escudo', 'QR firmado digitalmente. Un QR alterado o inventado se rechaza en la puerta.'],
         ['alerta', 'Un solo ingreso: no compartas capturas, quien entra primero usa el ticket.'],

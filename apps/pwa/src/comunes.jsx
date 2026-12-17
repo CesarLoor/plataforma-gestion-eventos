@@ -53,6 +53,11 @@ const TRAZOS = {
   usado: <><circle cx="12" cy="12" r="10" /><path d="M12 6.5V12l3.5 2" /></>,
   invalido: <><circle cx="12" cy="12" r="10" /><path d="M8.5 8.5l7 7" /><path d="M15.5 8.5l-7 7" /></>,
   valido: <><circle cx="12" cy="12" r="10" /><path d="M7 12.5l3.2 3.2L17 9" /></>,
+  calendario: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  pin: <><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
+  taza: <><path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" /><path d="M16 9h2a2.5 2.5 0 0 1 0 5h-2" /><path d="M8 3v2M12 3v2" /></>,
+  bici: <><circle cx="6" cy="16" r="3.5" /><circle cx="18" cy="16" r="3.5" /><path d="M6 16l4-8h5l3 8M10 8H8" /></>,
+  maleta: <><rect x="4" y="8" width="16" height="12" rx="2" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
 };
 
 export const Icono = ({ nombre, tam = 20, grosor = 2 }) => (

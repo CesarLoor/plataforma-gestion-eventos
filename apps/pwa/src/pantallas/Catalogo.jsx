@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api, dinero, fechaCorta } from '../api.js';
 import { Alerta, Icono } from '../comunes.jsx';
+import { Anuncio, Patrocinadores } from '../anuncios.jsx';
 
 const CATEGORIAS = ['Todos', 'Música', 'Gastronomía', 'Teatro', 'Universidad', 'Deportes', 'Otro'];
 const ICONO = { Música: 'musica', Gastronomía: 'comida' };
+const diaMes = (f) => ({
+  dia: new Date(f).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', day: 'numeric' }),
+  mes: new Date(f).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', month: 'short' }).replace('.', ''),
+});
 
 // Pantalla 1 · CU02, CU04 · RF06, RF07: búsqueda con filtros y cupos al momento
 export default function Catalogo() {
@@ -58,6 +63,7 @@ export default function Catalogo() {
           ))}
         </div>
       </details>
+      <Anuncio id="bici" />
       {error && <Alerta>{error}</Alerta>}
       {!eventos && !error && <p className="cargando">Cargando eventos…</p>}
       {eventos?.length === 0 && <p className="vacio">No hay eventos con esos filtros.</p>}
@@ -69,6 +75,7 @@ export default function Catalogo() {
           <>
             <div className={`banda ${agotado ? 'agotado' : e.categoria}`} style={agotado ? { height: 68 } : undefined}>
               {!agotado && <Icono nombre={ICONO[e.categoria] ?? 'ticket'} tam={60} grosor={1.5} />}
+              <span className="fecha-chip" aria-hidden="true"><strong>{diaMes(e.fecha).dia}</strong>{diaMes(e.fecha).mes}</span>
               {e.categoria}
             </div>
             <div className="evento-cuerpo">
@@ -90,6 +97,8 @@ export default function Catalogo() {
           : <a key={e.id} className="evento" href={`#/evento/${e.id}`}>{contenido}</a>;
       })}
       </div>
+      <Anuncio id="cafe" />
+      <Patrocinadores titulo="Patrocinadores de la temporada" />
     </div>
   );
 }
