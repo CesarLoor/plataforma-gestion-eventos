@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, dinero } from '../api.js';
 import { Alerta, Icono, Volver, ir } from '../comunes.jsx';
+import { Anuncio, Patrocinadores } from '../anuncios.jsx';
+import { diaMes } from '../cartel.jsx';
 
 // Pantalla 2 · CU03, CU04, CU05 · RF05, RF07, RF08, RF13
 export default function Detalle({ id, usuario }) {
@@ -50,33 +52,44 @@ export default function Detalle({ id, usuario }) {
     }
   }
 
-  const cancelado = evento.estado === 'CANCELADO';
+  const cancelado = evento.estado !== 'PUBLICADO';
+  const fueraDeVenta = (t) => (t.ventaDesde && new Date(t.ventaDesde) > new Date()) || (t.ventaHasta && new Date(t.ventaHasta) < new Date());
   return (
     <>
-      <div className={`banda portada ${evento.categoria}`} style={{ height: 168, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 20 }}>
+      <div className={`banda portada cat-${evento.categoria}`} style={{ height: 168, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 20 }}>
+        <Icono nombre={evento.categoria === 'Gastronomía' ? 'comida' : evento.categoria === 'Música' ? 'musica' : 'ticket'} tam={110} grosor={1.2} />
         <Volver a="catalogo" etiqueta="Volver al catálogo" />
-        <span>{evento.categoria} · Organiza {evento.organizador}</span>
+        <span className="portada-fecha" aria-hidden="true"><strong>{diaMes(evento.fecha).dia}</strong>{diaMes(evento.fecha).mes}</span>
+        <span className="portada-categoria"><Icono nombre={evento.categoria === 'Gastronomía' ? 'comida' : evento.categoria === 'Música' ? 'musica' : 'ticket'} tam={16} />{evento.categoria}</span>
       </div>
       <div className="detalle-cuerpo">
       <div className="pantalla con-pie" style={{ paddingTop: 18 }}>
-        <div>
-          <h1 className="titulo" style={{ fontSize: 26 }}>{evento.titulo}</h1>
-          <p className="sub" style={{ fontSize: 14 }}>{new Date(evento.fecha).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'full', timeStyle: 'short' })}</p>
-          <p className="sub" style={{ fontSize: 14 }}>{evento.lugar}, {evento.ciudad}</p>
+        <h1 className="titulo" style={{ fontSize: 28 }}>{evento.titulo}</h1>
+        <div className="datos-evento">
+          <div className="dato"><Icono nombre="calendario" /><span><strong>{new Date(evento.fecha).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil', weekday: 'long', day: 'numeric', month: 'long' })}</strong>{new Date(evento.fecha).toLocaleTimeString('es-EC', { timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit' })}</span></div>
+          <div className="dato"><Icono nombre="pin" /><span><strong>{evento.lugar}</strong>{evento.ciudad}</span></div>
+          <div className="dato"><Icono nombre="persona" /><span><strong>{evento.organizador}</strong>Organizador</span></div>
         </div>
         {evento.descripcion && <p className="sub">{evento.descripcion}</p>}
-        {cancelado && <Alerta>Este evento fue cancelado. Las compras se reembolsaron.</Alerta>}
+        <ul className="garantias">
+          <li><Icono nombre="escudo" tam={16} />QR firmado, un solo ingreso</li>
+          <li><Icono nombre="reloj" tam={16} />Cupos apartados 10 minutos</li>
+          <li><Icono nombre="descargar" tam={16} />Tus tickets funcionan sin conexión</li>
+        </ul>
+        <Anuncio id="cafe" variante="linea" />
+        {evento.estado === 'CANCELADO' && <Alerta>Este evento fue cancelado. Las compras se reembolsaron.</Alerta>}
+        {['BORRADOR', 'SUSPENDIDO'].includes(evento.estado) && <Alerta>Este evento no está a la venta.</Alerta>}
         {error && <Alerta>{error}</Alerta>}
-        <h2 style={{ margin: 0, fontSize: 15 }}>Elige tus entradas</h2>
+        <h2 style={{ margin: 0, fontSize: 18 }}>Elige tus entradas</h2>
         {evento.tipos.map((t) => {
-          const quedan = cupos[t.id] ?? 0;
+          const quedan = fueraDeVenta(t) ? 0 : cupos[t.id] ?? 0;
           const n = cantidades[t.id] ?? 0;
           return (
             <div key={t.id} className={`tipo${n ? ' elegido' : ''}`}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <strong>{t.nombre} · {dinero(t.precio)}</strong>
                 <span style={{ fontSize: 13, fontWeight: quedan <= 10 ? 700 : 400, color: quedan === 0 ? 'var(--tenue)' : quedan <= 10 ? 'var(--ambar-texto)' : 'var(--tenue)' }}>
-                  {quedan === 0 ? 'Agotado' : quedan <= 10 ? `¡Solo quedan ${quedan}!` : `Quedan ${quedan} de ${t.cupo}`}
+                  {fueraDeVenta(t) ? 'Venta cerrada' : quedan === 0 ? 'Agotado' : quedan <= 10 ? `¡Solo quedan ${quedan}!` : `Quedan ${quedan} de ${t.cupo}`}
                 </span>
               </div>
               <div className="stepper">
@@ -96,6 +109,8 @@ export default function Detalle({ id, usuario }) {
           {descuento?.valido && <span className="ayuda" style={{ color: 'var(--ok-texto)', fontWeight: 600 }}>{descuento.codigo} aplicado: {descuento.porcentaje ? `${descuento.porcentaje} % de descuento` : `${dinero(descuento.monto)} menos`}</span>}
           {descuento && !descuento.valido && <span className="ayuda" style={{ color: 'var(--peligro)', fontWeight: 600 }}>Código no válido o vencido: se cobra sin descuento.</span>}
         </div>
+        <Anuncio id="viaje" />
+        <Patrocinadores />
       </div>
       <div className="pie-fijo">
         <div className="sello-linea" style={{ fontSize: 13 }}>

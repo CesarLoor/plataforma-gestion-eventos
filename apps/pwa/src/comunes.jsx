@@ -53,6 +53,11 @@ const TRAZOS = {
   usado: <><circle cx="12" cy="12" r="10" /><path d="M12 6.5V12l3.5 2" /></>,
   invalido: <><circle cx="12" cy="12" r="10" /><path d="M8.5 8.5l7 7" /><path d="M15.5 8.5l-7 7" /></>,
   valido: <><circle cx="12" cy="12" r="10" /><path d="M7 12.5l3.2 3.2L17 9" /></>,
+  calendario: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  pin: <><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
+  taza: <><path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" /><path d="M16 9h2a2.5 2.5 0 0 1 0 5h-2" /><path d="M8 3v2M12 3v2" /></>,
+  bici: <><circle cx="6" cy="16" r="3.5" /><circle cx="18" cy="16" r="3.5" /><path d="M6 16l4-8h5l3 8M10 8H8" /></>,
+  maleta: <><rect x="4" y="8" width="16" height="12" rx="2" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
 };
 
 export const Icono = ({ nombre, tam = 20, grosor = 2 }) => (
@@ -103,3 +108,48 @@ export const Nav = ({ rol, actual }) => (
     ))}
   </nav>
 );
+
+// Ejecuta una acción contra la API y muestra el resultado; devuelve true si salió bien
+export function useAviso() {
+  const [aviso, setAviso] = useState(null);
+  const ejecutar = async (fn, exito) => {
+    try {
+      const r = await fn();
+      setAviso(['ok', typeof exito === 'function' ? exito(r) : exito]);
+      return true;
+    } catch (e) {
+      setAviso(['', e.message]);
+      return false;
+    }
+  };
+  return [aviso && <Alerta tipo={aviso[0]}>{aviso[1]}</Alerta>, ejecutar, setAviso];
+}
+
+// Botón que despliega un formulario corto (sin ventanas emergentes). Las acciones críticas piden motivo (RNF-13)
+export function Accion({ titulo, boton = 'Confirmar', clase = 'contorno', campos = [], motivo = true, onEnviar }) {
+  const todos = motivo ? [...campos, { nombre: 'motivo', etiqueta: 'Motivo (queda en la bitácora)', minLength: 5, maxLength: 300 }] : campos;
+  async function enviar(e) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    if (await onEnviar(Object.fromEntries(new FormData(f)))) {
+      f.reset();
+      f.closest('details').open = false;
+    }
+  }
+  return (
+    <details className="accion">
+      <summary className={`boton ${clase}`}>{titulo}</summary>
+      <form onSubmit={enviar}>
+        {todos.map(({ nombre, etiqueta, opciones, opcional, ...resto }) => (
+          <label className="campo" key={nombre}>
+            <span className="leyenda">{etiqueta}</span>
+            {opciones
+              ? <select name={nombre} {...resto}>{opciones.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+              : <input name={nombre} required={!opcional} {...resto} />}
+          </label>
+        ))}
+        <button className="boton">{boton}</button>
+      </form>
+    </details>
+  );
+}

@@ -61,7 +61,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.21
     restart: unless-stopped
-    ports: ['127.0.0.1:8025:8025']
+    ports: ['127.0.0.1:${MAILPIT_PORT:-8025}:8025']
 
   auth:
     <<: *servicio
@@ -75,6 +75,7 @@ services:
     build: { context: ., dockerfile: infra/Dockerfile.servicio, args: { SERVICIO: catalog } }
     environment:
       DATABASE_URL: postgres://catalog:${DB_PASS_CATALOG}@postgres:5432/catalog
+      INVENTORY_URL: http://inventory:3000
       NATS_URL: nats://nats:4222
 
   inventory:
@@ -117,6 +118,7 @@ services:
     environment:
       DATABASE_URL: postgres://notifications:${DB_PASS_NOTIFICATIONS}@postgres:5432/notifications
       NATS_URL: nats://nats:4222
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
 
   reports:
     <<: *servicio
@@ -132,14 +134,14 @@ services:
     tmpfs: [/tmp]
     security_opt: ['no-new-privileges:true']
 
-  # Pruebas de concurrencia y del flujo completo, dentro de la red de Docker (sin el rate limit de Traefik)
+  # Pruebas de extremo a extremo (recorridos críticos y concurrencia), dentro de la red de Docker (sin el rate limit de Traefik)
   pruebas:
     profiles: [pruebas]
     image: node:22-alpine
     env_file: .env
     working_dir: /pruebas
     volumes: ['./tests:/pruebas:ro']
-    command: ['sh', '-c', 'node concurrencia.mjs && node flujo.mjs']
+    command: ['sh', '-c', 'node --test --test-concurrency=1 --test-reporter=spec e2e/*.test.mjs']
 
 volumes:
   pgdata:

@@ -12,6 +12,7 @@ import NuevoEvento from './pantallas/NuevoEvento.jsx';
 import Acceso from './pantallas/Acceso.jsx';
 import Cuenta from './pantallas/Cuenta.jsx';
 import Admin from './pantallas/Admin.jsx';
+import { Verificar, Restablecer, AvisoVerificacion } from './pantallas/Correo.jsx';
 
 // Pantallas que exigen un rol; sin sesión se va a iniciar sesión
 const PERMISOS = { pago: ['ASISTENTE'], orden: ['ASISTENTE'], panel: ['ORGANIZADOR', 'ADMIN'], acceso: ['ACCESO', 'ADMIN'], admin: ['ADMIN'], cuenta: null };
@@ -47,11 +48,14 @@ export default function App() {
     acceso: <Acceso usuario={usuario} />,
     cuenta: <Cuenta usuario={usuario} />,
     admin: <Admin usuario={usuario} />,
+    verificar: <Verificar token={params[0]} />,
+    restablecer: <Restablecer token={params[0]} />,
   };
 
   return (
     <main className="app">
       {pantalla !== 'login' && <Nav rol={usuario?.rol} actual={pantalla} />}
+      {usuario && usuario.verificado === false && pantalla !== 'verificar' && <AvisoVerificacion />}
       {bloqueado ? (
         <div className="pantalla"><h1 className="titulo">Sin permiso</h1><p className="sub">Tu rol ({usuario.rol}) no puede abrir esta pantalla.</p></div>
       ) : requiere && !usuario ? null : (

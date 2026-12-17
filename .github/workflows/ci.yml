@@ -2,7 +2,7 @@ name: CI/CD
 
 on:
   push:
-    branches: [main]
+    branches: [main, desarrollo, pruebas]
   pull_request:
   workflow_dispatch:
 
@@ -12,14 +12,17 @@ permissions:
 # En main no se cancela una ejecución a medias: podría cortar un despliegue
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# Orden de la pirámide de pruebas: lo rápido y barato primero; si falla, no se gasta en lo lento.
+#   unitarias (~70 %) -> integración + cobertura (~20 %) -> imágenes y extremo a extremo (~10 %) -> despliegue
 # Las acciones de terceros van fijadas por SHA del commit, no por tag: un tag se puede reapuntar
 # (así ocurrió con trivy-action en 2026). El comentario indica la versión.
 jobs:
   calidad:
-    name: Lint y pruebas unitarias
+    name: 1 · Lint y pruebas unitarias
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -28,6 +31,21 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
+
+  integracion:
+    name: 2 · Integración y cobertura (≥ 70 % por servicio)
+    needs: calidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:integracion
+      - run: npm run test:piramide
+      - if: failure()
+        run: docker compose -f tests/infra.yaml logs --tail=50
 
   secretos:
     name: Escaneo de secretos (gitleaks)
@@ -41,8 +59,8 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
 
   imagenes:
-    name: Imagen ${{ matrix.servicio }} + Trivy
-    needs: calidad
+    name: 3 · Imagen ${{ matrix.servicio }} + Trivy
+    needs: integracion
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -66,9 +84,10 @@ jobs:
           exit-code: '1'
 
   e2e:
-    name: Concurrencia y flujo completo
-    needs: calidad
+    name: 3 · Extremo a extremo (recorridos críticos)
+    needs: integracion
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -83,7 +102,7 @@ jobs:
   # Sin claves de AWS guardadas: OIDC entrega credenciales temporales al entorno "produccion".
   # La clave SSH de despliegue tiene un comando forzado en el servidor: solo puede recibir el código y reconstruir.
   desplegar:
-    name: Desplegar en EC2
+    name: 4 · Desplegar en EC2
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.EC2_INSTANCE_ID != ''
     needs: [imagenes, e2e, secretos]
     runs-on: ubuntu-latest

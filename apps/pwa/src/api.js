@@ -69,4 +69,5 @@ export async function descargar(ruta, nombre) {
 export const dinero = (n) => `$${Number(n).toFixed(2).replace('.', ',')}`;
 export const fechaCorta = (f) =>
   new Date(f).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const fechaHora = (f) => new Date(f).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'short' });
 export const hora = (f) => new Date(f).toLocaleTimeString('es-EC', { timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit' });

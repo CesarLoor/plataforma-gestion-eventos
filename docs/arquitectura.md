@@ -37,7 +37,7 @@ publicar evento → buscar → reservar 10 min sin sobreventa → pagar (pasarel
 
 | Servicio | Responsabilidad | Base de datos | Publica | Consume |
 |---|---|---|---|---|
-| `auth` | Registro, inicio de sesión, bloqueo por intentos fallidos, sesiones y roles | auth | `usuario.registrado` | — |
+| `auth` | Registro, verificación de correo, bloqueo, sesiones, roles, suspensión y bitácora | auth | `usuario.*` | `accion.critica` |
 | `catalog` | Eventos, tipos de entrada, códigos de descuento y búsqueda | catalog | `evento.publicado`, `evento.cancelado` | `orden.pagada` |
 | `inventory` | Cupos, reservas temporales de 10 min y liberación automática | inventory | `reserva.expirada` | `evento.publicado`, `evento.cancelado` |
 | `orders` | Órdenes, cobro con la pasarela, webhook idempotente y reembolsos | orders | `orden.pagada`, `orden.fallida`, `orden.reembolsada` | `reserva.expirada`, `evento.cancelado` |
@@ -102,7 +102,7 @@ Prefijo público: `https://<dominio>/api/<servicio>`. Las rutas `/internal/*` so
 
 | Servicio | Rutas principales | Requisitos |
 |---|---|---|
-| auth | `POST /register` · `POST /login` · `POST /refresh` · `POST /logout` · `GET /me` · `PATCH /users/:id/role` (admin) | RF01, RF03 |
+| auth | `POST /register` · `POST /login` · `POST /refresh` · `POST /logout` · `GET /me` · `PATCH /users/:id/role` (admin) · CRUD `/personas` (admin, [Laboratorio 01](laboratorio-01.md)) | RF01, RF03 |
 | catalog | `GET /events` (filtros) · `GET /events/:id` · `GET /mine` · `POST /events` · `POST /events/:id/publish` · `POST /events/:id/cancel` · `POST /events/:id/discounts` | RF04-RF06, RF13 |
 | inventory | `GET /availability/:id` · `POST /reservations` · `GET /reservations/:id` | RF07-RF10 |
 | orders | `POST /orders` · `GET /orders/:id` · `POST /orders/:id/retry` · `POST /webhooks/payment` | RF12, RF14, RF15 |
@@ -197,15 +197,13 @@ Controles adicionales:
 
 ## 10. Pruebas y CI/CD
 
-| Prueba | Qué demuestra |
-|---|---|
-| Unitarias (Vitest) | Firma y verificación del QR; firma del webhook |
-| Concurrencia | 200 usuarios reservan a la vez sobre un cupo de 50: exactamente 50 reservas, cero sobreventa, sin errores 5xx (RNF01-RNF03) |
-| Flujo completo | Reserva, descuento, pago con aviso repetido sin duplicar tickets, sin IDOR, ingreso único, QR alterado rechazado, sincronización con duplicados, panel, bloqueo de cuenta, rutas internas protegidas, correo único, cancelación con reembolso |
+Pirámide de pruebas (ADR-003); las cifras y los comandos están en el README.
 
-Pipeline (`.github/workflows/ci.yml`), en cada push:
 1. Lint, pruebas unitarias y `npm audit`.
-2. Escaneo de secretos con gitleaks.
-3. Construcción de cada imagen y escaneo con Trivy, que falla con vulnerabilidades críticas.
-4. Pruebas de concurrencia y de flujo completo con Docker Compose.
-5. Job de despliegue al EC2, preparado.
+2. Integración por servicio, con cobertura mínima del 70 % y control de la proporción de la pirámide.
+3. En paralelo: cada imagen con Trivy (falla con críticas) y las pruebas de extremo a extremo.
+4. Despliegue al EC2 desde `main`.
+
+Gitleaks revisa el historial completo en cada ejecución.
+
+**Bitácora (RF28):** cada servicio publica `accion.critica` en su outbox, dentro de la misma transacción que la acción, y `auth` la guarda en una tabla que un disparador hace de solo lectura.

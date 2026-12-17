@@ -106,3 +106,4 @@ app.post('/refunds', {
 });
 
 await iniciar(app);
+export default app;

@@ -9,3 +9,4 @@ docs
 tests
 infra/deploy
 *.md
+coverage

@@ -25,7 +25,7 @@ http:
       tls: {{ $tls }}
       entryPoints: [websecure]
     pasarela:
-      rule: 'Host(`{{ env "DOMAIN" }}`) && PathPrefix(`/pasarela`)'
+      rule: 'Host(`{{ env "DOMAIN" }}`) && (PathPrefix(`/pasarela/checkout/`) || Path(`/pasarela/estilos.css`))'
       service: payment-sim
       middlewares: [seguridad, sin-pasarela]
       tls: {{ $tls }}
@@ -39,7 +39,7 @@ http:
       tls: {{ $tls }}
       entryPoints: [websecure]
     login:
-      rule: 'Host(`{{ env "DOMAIN" }}`) && (Path(`/api/auth/login`) || Path(`/api/auth/register`))'
+      rule: 'Host(`{{ env "DOMAIN" }}`) && (Path(`/api/auth/login`) || Path(`/api/auth/register`) || Path(`/api/auth/password/forgot`) || Path(`/api/auth/password/reset`) || Path(`/api/auth/verify/resend`))'
       priority: 500
       service: auth
       middlewares: [limite-login, seguridad, sin-prefijo]

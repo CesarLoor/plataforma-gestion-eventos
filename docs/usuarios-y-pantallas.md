@@ -19,7 +19,7 @@ Todos comparten la contraseña `SEED_PASSWORD` del `.env` del entorno que uses: 
 | Personal de acceso | `acceso@eventos.ec` | Control de acceso |
 | Administración | `admin@eventos.ec` | Administración |
 
-Cualquiera puede **crear una cuenta** de asistente u organizador con **Entrar → Crear cuenta**. Los roles de acceso y administración no se pueden elegir al registrarse, para que nadie se dé esos permisos a sí mismo; solo un administrador los asigna.
+Cualquiera puede **crear una cuenta** de asistente u organizador con **Entrar → Crear cuenta**. Para comprar o publicar primero debe abrir el enlace de verificación que llega a su correo (en local, en Mailpit). Con **Olvidé mi contraseña** recibe un enlace de 30 minutos. Los roles de acceso y administración no se pueden elegir al registrarse, para que nadie se dé esos permisos a sí mismo; solo un administrador los asigna.
 
 ## 2. Qué puede hacer cada rol
 
@@ -74,7 +74,10 @@ Supervisa la plataforma.
 | Buscar cuentas y cambiar su rol desde la pantalla **Administración**, con motivo obligatorio; nadie puede cambiar su propio rol y el cambio queda en la bitácora | RF03, RF28 · CU18, CU19 |
 | Ver todos los eventos y abrirlos en el panel | RF27 · CU17 |
 
-Pendiente para el sprint 4: pestañas Dispositivos (RF34, RF35), Incidencias (RF31–RF33) y Bitácora (RF28). Hoy las acciones críticas quedan en los logs del servidor.
+| Suspender o reactivar cuentas; detener o reanudar la venta de un evento | RF27, RF32 · CU17 |
+| Autorizar teléfonos, repartir tickets, revocar y reemplazar | RF34, RF35 · CU26 |
+| Resolver incidencias y reclamos de reembolso | RF31, RF33 · CU27 |
+| Consultar la bitácora (solo lectura) por usuario y fecha | RF28 · CU19 |
 
 ## 3. Pantallas
 
@@ -92,7 +95,7 @@ En el celular la navegación está abajo; en la computadora, arriba, junto a la 
 | 5 | **Panel del organizador** | Organizador, admin | Selector de evento, vendidas sobre aforo, recaudado, % de aforo, ingresos, barras por tipo de entrada. Botones **Exportar CSV** y **Cancelar evento**. Se actualiza solo cada 10 segundos |
 | 5b | **Nuevo evento** | Organizador | Formulario del evento y sus tipos de entrada. **Guardar borrador** o **Publicar** |
 | 6 | **Control de acceso** | Acceso, admin | Indicador En línea o Sin conexión, cámara, resultado grande en color, campo para pegar el código, contadores de ingresos y pendientes, botones **Guardar lista** y **Sincronizar**, y la casilla **Simular sin conexión** para la demo |
-| 7 | **Administración** | Admin | Pestaña Usuarios y roles: buscador, cada cuenta con su rol o "Bloqueada", selector de rol y motivo. Pestaña Eventos: todos los eventos con su estado y acceso al panel |
+| 7 | **Administración** | Admin | Pestañas: Usuarios y roles (rol y suspensión, con motivo), Eventos (detener o reanudar venta), Dispositivos, Incidencias y reclamos, Bitácora |
 | — | **Cuenta** | Con sesión | Nombre, correo y rol. **Cerrar sesión** también invalida la sesión en el servidor |
 
 ### Tarjetas de prueba (pasarela simulada)
@@ -104,12 +107,17 @@ En el celular la navegación está abajo; en la computadora, arriba, junto a la 
 | `4000 0000 0000 9995` | Aprueba sin aviso: la plataforma consulta el estado sola en unos segundos |
 | `4000 0000 0000 0259` | Aprueba y envía el aviso dos veces: igual salen los tickets justos |
 
-## 4. Guion de demostración (unos 7 minutos dentro de los 15)
+## 4. Guion de demostración (punta a punta, unos 10 minutos)
 
-1. **Asistente:** entra con `asistente@eventos.ec`. En el catálogo, "Noche de Jazz" muestra "Últimos cupos" y "Festival Malecón" aparece agotado.
-2. Abre "Noche de Jazz", elige 2 entradas General, aplica `ESPE10` y pulsa **Reservar y pagar**. Muestra la cuenta regresiva.
-3. Paga con `4000 0000 0000 0259`, el aviso doble, y explica que no se duplican los tickets. Abre **Mis tickets** con los 2 QR.
-4. **Organizador:** en otra ventana, `organizador@eventos.ec`. El panel ya muestra las 2 ventas.
-5. **Personal de acceso:** en el celular, `acceso@eventos.ec`, **Guardar lista** y marca **Simular sin conexión**. Escanea el QR de la pantalla: sale **verde**. Escanéalo de nuevo: sale **ámbar**, "Ya fue usado".
-6. Desmarca la casilla y pulsa **Sincronizar**. En el panel del organizador sube "Ya ingresaron".
-7. Cierra con la seguridad: el QR va firmado (si se altera, sale rojo), la tarjeta nunca toca la plataforma, nadie ve datos ajenos, la cuenta se bloquea tras 3 intentos y la prueba de 200 personas sobre 50 cupos termina con exactamente 50 reservas.
+Abre tres ventanas: asistente, personal de acceso (perfil o navegador distinto) y organizador o administrador (ventana privada).
+
+1. **Cuenta nueva (RF01, RF02):** crea una cuenta, intenta reservar (lo rechaza) y abre el enlace que llegó a Mailpit.
+2. **Compra (RF06-RF14, RF17):** en "Noche de Jazz" elige 2 General, aplica `ESPE10` y **Reservar y pagar**. Muestra la cuenta regresiva y paga con `4000 0000 0000 0259` (aviso doble): salen 2 tickets, no 4.
+3. **Organizador (RF25, RF26, RF29):** el panel muestra la venta. Exporta el CSV y cambia un cupo escribiendo el motivo.
+4. **Puerta (RF34, RF35):** en **Acceso** lee el código del teléfono. Como administrador, en **Dispositivos** elige el evento, autorízalo y **Reparte** los tickets.
+5. **Sin conexión (RF23):** **Guardar lista**, marca **Simular sin conexión** y valida el código del ticket: verde; otra vez: ámbar. Desmarca y **Sincronizar**.
+6. **Reembolso (RF30, RF33):** el asistente lo pide en **Cuenta → Mis compras** y el organizador lo aprueba en el panel. El ticket pasa a anulado.
+7. **Control (RF28):** en **Admin → Bitácora** aparece cada acción con quién, cuándo y por qué.
+8. **Cierre:** QR firmado, sin tarjeta en la plataforma, bloqueo tras 3 intentos, 200 personas sobre 50 cupos = 50 reservas, pirámide de pruebas y pipeline en verde.
+
+Lo que no está construido: lista de espera (RF11) y transferencia de tickets (RF19), ambos *Could*; la foto opcional en incidencias; no se ha hecho el escaneo OWASP ZAP (RNF05) ni las pruebas con usuarios (RNF08).
