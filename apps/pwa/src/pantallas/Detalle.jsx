@@ -50,7 +50,8 @@ export default function Detalle({ id, usuario }) {
     }
   }
 
-  const cancelado = evento.estado === 'CANCELADO';
+  const cancelado = evento.estado !== 'PUBLICADO';
+  const fueraDeVenta = (t) => (t.ventaDesde && new Date(t.ventaDesde) > new Date()) || (t.ventaHasta && new Date(t.ventaHasta) < new Date());
   return (
     <>
       <div className={`banda portada ${evento.categoria}`} style={{ height: 168, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 20 }}>
@@ -65,18 +66,19 @@ export default function Detalle({ id, usuario }) {
           <p className="sub" style={{ fontSize: 14 }}>{evento.lugar}, {evento.ciudad}</p>
         </div>
         {evento.descripcion && <p className="sub">{evento.descripcion}</p>}
-        {cancelado && <Alerta>Este evento fue cancelado. Las compras se reembolsaron.</Alerta>}
+        {evento.estado === 'CANCELADO' && <Alerta>Este evento fue cancelado. Las compras se reembolsaron.</Alerta>}
+        {['BORRADOR', 'SUSPENDIDO'].includes(evento.estado) && <Alerta>Este evento no está a la venta.</Alerta>}
         {error && <Alerta>{error}</Alerta>}
         <h2 style={{ margin: 0, fontSize: 15 }}>Elige tus entradas</h2>
         {evento.tipos.map((t) => {
-          const quedan = cupos[t.id] ?? 0;
+          const quedan = fueraDeVenta(t) ? 0 : cupos[t.id] ?? 0;
           const n = cantidades[t.id] ?? 0;
           return (
             <div key={t.id} className={`tipo${n ? ' elegido' : ''}`}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <strong>{t.nombre} · {dinero(t.precio)}</strong>
                 <span style={{ fontSize: 13, fontWeight: quedan <= 10 ? 700 : 400, color: quedan === 0 ? 'var(--tenue)' : quedan <= 10 ? 'var(--ambar-texto)' : 'var(--tenue)' }}>
-                  {quedan === 0 ? 'Agotado' : quedan <= 10 ? `¡Solo quedan ${quedan}!` : `Quedan ${quedan} de ${t.cupo}`}
+                  {fueraDeVenta(t) ? 'Venta cerrada' : quedan === 0 ? 'Agotado' : quedan <= 10 ? `¡Solo quedan ${quedan}!` : `Quedan ${quedan} de ${t.cupo}`}
                 </span>
               </div>
               <div className="stepper">

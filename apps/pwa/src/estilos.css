@@ -80,7 +80,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .evento { display: flex; flex-direction: column; background: var(--superficie); border: 1px solid var(--borde); border-radius: 18px; overflow: hidden; text-decoration: none; color: var(--tinta); }
 .evento:hover { color: var(--tinta); border-color: var(--borde-campo); }
 .banda { height: 92px; position: relative; display: flex; align-items: flex-end; padding: 12px 14px; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
-.banda svg { position: absolute; right: 14px; top: 14px; opacity: 0.55; }
+.banda > svg { position: absolute; right: 14px; top: 14px; opacity: 0.55; }
 .banda.Música { background: #23268F; }
 .banda.Gastronomía { background: #0F5C4A; }
 .banda.Teatro { background: #6B2A63; }
@@ -155,6 +155,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cargando { color: var(--tenue); font-size: 14px; }
 @media (prefers-reduced-motion: no-preference) { .boton, .chip, .evento { transition: background-color 0.15s, border-color 0.15s; } }
 
+.accion > summary { list-style: none; width: 100%; min-height: 44px; font-size: 14px; }
+.accion > summary::-webkit-details-marker { display: none; }
+.accion form { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+.pestanas { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.pestanas .boton { min-height: 44px; font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.tarjeta { overflow-wrap: anywhere; }
+
 /* ---------- Estructuras compartidas por móvil y escritorio ---------- */
 .nav .nav-marca { display: none; }
 .acceso, .acceso > div { display: flex; flex-direction: column; gap: 16px; }
@@ -178,7 +186,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .titulo.chico { font-size: 26px; }
 
   .nav { position: sticky; top: 0; bottom: auto; max-width: none; height: 68px; padding: 0 max(32px, calc((100vw - 1160px) / 2)); border-top: 0; border-bottom: 1px solid var(--borde); justify-content: flex-start; gap: 6px; }
-  .nav .nav-marca { display: flex; align-items: center; gap: 10px; margin-right: auto; font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--tinta); text-decoration: none; }
+  .nav .nav-marca { display: flex; flex-direction: row; align-items: center; gap: 10px; margin-right: auto; font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--tinta); text-decoration: none; }
   .nav-marca .marca-icono { width: 36px; height: 36px; border-radius: 10px; }
   .nav a:not(.nav-marca) { flex-direction: row; gap: 8px; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 15px; }
   .nav a[aria-current='page'] { background: var(--acento-suave); }

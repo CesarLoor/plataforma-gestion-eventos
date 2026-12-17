@@ -103,3 +103,48 @@ export const Nav = ({ rol, actual }) => (
     ))}
   </nav>
 );
+
+// Ejecuta una acción contra la API y muestra el resultado; devuelve true si salió bien
+export function useAviso() {
+  const [aviso, setAviso] = useState(null);
+  const ejecutar = async (fn, exito) => {
+    try {
+      const r = await fn();
+      setAviso(['ok', typeof exito === 'function' ? exito(r) : exito]);
+      return true;
+    } catch (e) {
+      setAviso(['', e.message]);
+      return false;
+    }
+  };
+  return [aviso && <Alerta tipo={aviso[0]}>{aviso[1]}</Alerta>, ejecutar, setAviso];
+}
+
+// Botón que despliega un formulario corto (sin ventanas emergentes). Las acciones críticas piden motivo (RNF-13)
+export function Accion({ titulo, boton = 'Confirmar', clase = 'contorno', campos = [], motivo = true, onEnviar }) {
+  const todos = motivo ? [...campos, { nombre: 'motivo', etiqueta: 'Motivo (queda en la bitácora)', minLength: 5, maxLength: 300 }] : campos;
+  async function enviar(e) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    if (await onEnviar(Object.fromEntries(new FormData(f)))) {
+      f.reset();
+      f.closest('details').open = false;
+    }
+  }
+  return (
+    <details className="accion">
+      <summary className={`boton ${clase}`}>{titulo}</summary>
+      <form onSubmit={enviar}>
+        {todos.map(({ nombre, etiqueta, opciones, opcional, ...resto }) => (
+          <label className="campo" key={nombre}>
+            <span className="leyenda">{etiqueta}</span>
+            {opciones
+              ? <select name={nombre} {...resto}>{opciones.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+              : <input name={nombre} required={!opcional} {...resto} />}
+          </label>
+        ))}
+        <button className="boton">{boton}</button>
+      </form>
+    </details>
+  );
+}

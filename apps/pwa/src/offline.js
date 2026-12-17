@@ -11,6 +11,9 @@ export const pendientes = async () => (await get('pendientes')) ?? [];
 export const agregarPendiente = async (registro) => set('pendientes', [...(await pendientes()), registro]);
 export const limpiarPendientes = () => del('pendientes');
 
+export const incidenciasPendientes = async () => (await get('incidencias')) ?? [];
+export const guardarIncidencias = (lista) => set('incidencias', lista);
+
 const desdeB64url = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 // Verifica la firma Ed25519 del QR con la clave pública del paquete del evento (WebCrypto, sin red)
@@ -34,6 +37,8 @@ export async function validarSinConexion(qr, paquete) {
   const t = paquete.tickets.find((x) => x.tid === datos.tid);
   if (!t) return { resultado: 'INVALIDO', motivo: 'Ticket desconocido para este evento' };
   if (t.estado === 'INVALIDADO') return { resultado: 'INVALIDO', motivo: 'Ticket anulado' };
+  // RN-06: sin conexión solo acepta el dispositivo al que está asignado el ticket
+  if (t.asignado === false) return { resultado: 'INVALIDO', motivo: t.puerta ? `Este ticket se valida en: ${t.puerta}` : 'Ticket sin puerta asignada: actualiza la lista con conexión' };
   if (t.ingresoEn) return { resultado: 'USADO', tipo: t.tipo, titular: t.titular, primerIngreso: t.ingresoEn };
   t.ingresoEn = new Date().toISOString();
   await guardarPaquete(paquete);

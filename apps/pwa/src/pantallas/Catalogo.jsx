@@ -2,19 +2,20 @@ import { useEffect, useState } from 'react';
 import { api, dinero, fechaCorta } from '../api.js';
 import { Alerta, Icono } from '../comunes.jsx';
 
-const CATEGORIAS = ['Todos', 'Música', 'Gastronomía', 'Teatro', 'Universidad'];
+const CATEGORIAS = ['Todos', 'Música', 'Gastronomía', 'Teatro', 'Universidad', 'Deportes', 'Otro'];
 const ICONO = { Música: 'musica', Gastronomía: 'comida' };
 
 // Pantalla 1 · CU02, CU04 · RF06, RF07: búsqueda con filtros y cupos al momento
 export default function Catalogo() {
   const [q, setQ] = useState('');
   const [categoria, setCategoria] = useState('Todos');
+  const [extra, setExtra] = useState({ ciudad: '', desde: '', hasta: '', precioMax: '' });
   const [eventos, setEventos] = useState(null);
   const [cupos, setCupos] = useState({});
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const filtros = new URLSearchParams({ ...(q && { q }), ...(categoria !== 'Todos' && { categoria }) });
+    const filtros = new URLSearchParams({ ...(q && { q }), ...(categoria !== 'Todos' && { categoria }), ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) });
     const t = setTimeout(async () => {
       try {
         const lista = await api(`/catalog/events?${filtros}`);
@@ -26,7 +27,7 @@ export default function Catalogo() {
       }
     }, 250);
     return () => clearTimeout(t);
-  }, [q, categoria]);
+  }, [q, categoria, extra]);
 
   return (
     <div className="pantalla">
@@ -44,6 +45,17 @@ export default function Catalogo() {
           <button key={c} type="button" className="chip" aria-pressed={categoria === c} onClick={() => setCategoria(c)}>{c}</button>
         ))}
       </div>
+      <details className="accion">
+        <summary className="enlace">Más filtros: ciudad, fecha y precio</summary>
+        <div className="filtros" style={{ paddingTop: 10 }}>
+          {[['ciudad', 'Ciudad', 'text'], ['desde', 'Desde', 'date'], ['hasta', 'Hasta', 'date'], ['precioMax', 'Precio máximo $', 'number']].map(([campo, texto, tipo]) => (
+            <label className="campo" key={campo}>
+              <span className="leyenda">{texto}</span>
+              <input type={tipo} min={tipo === 'number' ? 0 : undefined} maxLength={40} value={extra[campo]} onChange={(e) => setExtra({ ...extra, [campo]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+      </details>
       {error && <Alerta>{error}</Alerta>}
       {!eventos && !error && <p className="cargando">Cargando eventos…</p>}
       {eventos?.length === 0 && <p className="vacio">No hay eventos con esos filtros.</p>}

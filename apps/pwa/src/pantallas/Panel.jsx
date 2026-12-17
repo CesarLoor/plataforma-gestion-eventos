@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, descargar, dinero, hora } from '../api.js';
-import { Alerta, Icono, Sello } from '../comunes.jsx';
+import { Accion, Alerta, Icono, Sello } from '../comunes.jsx';
+import Gestion from './Gestion.jsx';
+import { Incidencias, Reclamos } from './Bandejas.jsx';
 
 // Pantalla 5 · CU10, CU13, CU14, CU15 · RF04, RF25, RF26
 export default function Panel() {
@@ -11,7 +13,7 @@ export default function Panel() {
 
   const cargarEventos = () => api('/catalog/mine').then((l) => {
     setEventos(l);
-    setElegido((e) => e || l.find((x) => x.estado === 'PUBLICADO')?.id || l[0]?.id || '');
+    setElegido((e) => e || (l.find((x) => x.estado === 'PUBLICADO' && new Date(x.fecha) > Date.now()) ?? l[0])?.id || '');
   });
   useEffect(() => {
     cargarEventos().catch((e) => setMensaje(['', e.message]));
@@ -30,14 +32,15 @@ export default function Panel() {
     };
   }, [evento?.id, evento?.estado]);
 
-  async function accion(ruta, confirmacion, exito) {
-    if (confirmacion && !confirm(confirmacion)) return;
+  async function accion(ruta, exito, body) {
     try {
-      await api(`/catalog/events/${evento.id}/${ruta}`, { method: 'POST' });
+      await api(`/catalog/events/${evento.id}/${ruta}`, { method: 'POST', body });
       setMensaje(['ok', exito]);
       await cargarEventos();
+      return true;
     } catch (e) {
       setMensaje(['', e.message]);
+      return false;
     }
   }
 
@@ -69,9 +72,10 @@ export default function Panel() {
           {evento.estado === 'BORRADOR' && (
             <>
               <Alerta tipo="info">Borrador: todavía no aparece en el catálogo.</Alerta>
-              <button className="boton" onClick={() => accion('publish', null, 'Evento publicado: ya se puede comprar.')}>Publicar evento</button>
+              <button className="boton" onClick={() => accion('publish', 'Evento publicado: ya se puede comprar.')}>Publicar evento</button>
             </>
           )}
+          {evento.estado === 'SUSPENDIDO' && <Alerta>La administración detuvo la venta de este evento.</Alerta>}
           {evento.estado === 'CANCELADO' && <Alerta>Evento cancelado: sus tickets quedaron anulados y las compras se reembolsaron.</Alerta>}
           {tablero && (
             <>
@@ -93,22 +97,24 @@ export default function Panel() {
               </div>
             </>
           )}
+          {evento.estado !== 'CANCELADO' && <Gestion key={evento.id} evento={evento} alCambiar={cargarEventos} />}
           <Sello suave lineas={[
             ['escudo', 'Solo tú, como organizador de este evento, ves estos datos. Los compradores aparecen resumidos, sin datos de pago.'],
             ['panel', 'Reembolsos, cancelaciones y cambios de rol quedan registrados en la bitácora.'],
           ]} />
-          {evento.estado === 'PUBLICADO' && (
-            <div className="botones">
-              <button className="boton oscuro" onClick={() => descargar(`/reports/events/${evento.id}/export.csv`, `ventas-${evento.id.slice(0, 8)}.csv`).catch((e) => setMensaje(['', e.message]))}>
-                <Icono nombre="descargar" tam={18} />Exportar CSV
-              </button>
-              <button className="boton peligro" onClick={() => accion('cancel', `¿Cancelar "${evento.titulo}"? Se anulan todos los tickets y se reembolsan las compras.`, 'Evento cancelado. Se están procesando los reembolsos.')}>
-                Cancelar evento
-              </button>
-            </div>
+          {evento.estado !== 'BORRADOR' && (
+            <button className="boton oscuro" onClick={() => descargar(`/reports/events/${evento.id}/export.csv`, `ventas-${evento.id.slice(0, 8)}.csv`).catch((e) => setMensaje(['', e.message]))}>
+              <Icono nombre="descargar" tam={18} />Exportar CSV
+            </button>
+          )}
+          {['PUBLICADO', 'SUSPENDIDO'].includes(evento.estado) && (
+            <Accion titulo="Cancelar evento" boton="Sí, cancelar y reembolsar" clase="peligro"
+              onEnviar={(d) => accion('cancel', 'Evento cancelado. Se están procesando los reembolsos.', d)} />
           )}
         </>
       )}
+      <Reclamos />
+      <Incidencias />
     </div>
   );
 }

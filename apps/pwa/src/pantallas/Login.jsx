@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { entrar } from '../api.js';
+import { api, entrar } from '../api.js';
 import { Alerta, Icono, ir } from '../comunes.jsx';
 
 const INICIO = { ASISTENTE: 'catalogo', ORGANIZADOR: 'panel', ACCESO: 'acceso', ADMIN: 'admin' };
@@ -9,6 +9,8 @@ export default function Login() {
   const [registro, setRegistro] = useState(false);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [olvido, setOlvido] = useState(false);
+  const [avisoClave, setAvisoClave] = useState('');
 
   async function enviar(e) {
     e.preventDefault();
@@ -23,6 +25,18 @@ export default function Login() {
       setError(err.status === 429 ? 'Demasiados intentos desde esta conexión. Espera un minuto.' : err.message);
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function recuperar(e) {
+    e.preventDefault();
+    const datos = Object.fromEntries(new FormData(e.currentTarget));
+    setError('');
+    try {
+      await api('/auth/password/forgot', { method: 'POST', body: datos });
+      setAvisoClave('Si ese correo tiene una cuenta, te enviamos un enlace que vence en 30 minutos.');
+    } catch (err) {
+      setError(err.status === 429 ? 'Demasiados intentos desde esta conexión. Espera un minuto.' : err.message);
     }
   }
 
@@ -58,9 +72,9 @@ export default function Login() {
         </div>
         <div className="campo">
           <label htmlFor="password">Contraseña</label>
-          <input id="password" name="password" type="password" autoComplete={registro ? 'new-password' : 'current-password'} required minLength={registro ? 10 : 1}
+          <input id="password" name="password" type="password" autoComplete={registro ? 'new-password' : 'current-password'} required minLength={registro ? 8 : 1}
             aria-invalid={Boolean(error) || undefined} aria-describedby="ayuda-clave" />
-          <span id="ayuda-clave" className="ayuda">Mínimo 10 caracteres.</span>
+          <span id="ayuda-clave" className="ayuda">Mínimo 8 caracteres.</span>
         </div>
         {registro && (
           <div className="campo">
@@ -75,7 +89,18 @@ export default function Login() {
         <button type="button" className="enlace" onClick={() => { setRegistro(!registro); setError(''); }}>
           {registro ? 'Ya tengo cuenta' : 'Crear cuenta'}
         </button>
+        {!registro && <button type="button" className="enlace" onClick={() => { setOlvido(!olvido); setAvisoClave(''); }}>Olvidé mi contraseña</button>}
       </form>
+      {olvido && !registro && (
+        <form onSubmit={recuperar} className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="campo">
+            <label htmlFor="correo-olvido">Correo de tu cuenta</label>
+            <input id="correo-olvido" name="correo" type="email" autoComplete="email" required maxLength={120} />
+          </div>
+          <button className="boton contorno">Enviarme el enlace</button>
+          {avisoClave && <Alerta tipo="ok">{avisoClave}</Alerta>}
+        </form>
+      )}
     </div>
     </div>
   );

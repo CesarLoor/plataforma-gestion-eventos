@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserQRCodeReader } from '@zxing/browser';
 import { api, hora } from '../api.js';
-import { guardarPaquete, limpiarPendientes, paqueteGuardado, pendientes, validarSinConexion } from '../offline.js';
-import { Alerta, Icono, Sello, useEnLinea } from '../comunes.jsx';
+import { guardarIncidencias, guardarPaquete, incidenciasPendientes, limpiarPendientes, paqueteGuardado, pendientes, validarSinConexion } from '../offline.js';
+import { Accion, Alerta, Icono, Sello, useEnLinea } from '../comunes.jsx';
 
 const RESULTADOS = {
   VALIDO: ['valido', 'Ingreso permitido'],
@@ -44,6 +44,7 @@ export default function Acceso() {
   const [manual, setManual] = useState('');
   const video = useRef(null);
   const ultimo = useRef({ qr: '', t: 0 });
+  const [ultimoQr, setUltimoQr] = useState('');
 
   useEffect(() => {
     api('/catalog/events').then((l) => {
@@ -62,10 +63,12 @@ export default function Acceso() {
 
   async function descargarLista() {
     try {
-      const p = await api(`/checkin/events/${eventoId}/offline-package`);
+      const p = await api(`/checkin/events/${eventoId}/offline-package?dispositivo=${idDispositivo()}`);
+      const sinSubir = await pendientes();
+      for (const t of p.tickets) t.ingresoEn ??= sinSubir.find((x) => x.tid === t.tid)?.escaneadoEn ?? null;
       await guardarPaquete(p);
       setPaquete(p);
-      setAviso(['ok', `Lista guardada: ${p.tickets.length} tickets. Ya puedes validar sin conexión.`]);
+      setAviso(['ok', `Lista guardada para ${p.puerta}: ${p.tickets.filter((t) => t.asignado).length} de ${p.tickets.length} tickets asignados a este teléfono.`]);
     } catch (e) {
       setAviso(['', e.message]);
     }
@@ -77,6 +80,7 @@ export default function Acceso() {
     const ahora = Date.now();
     if (qr === ultimo.current.qr && ahora - ultimo.current.t < 3000) return; // evita leer dos veces el mismo QR seguido
     ultimo.current = { qr, t: ahora };
+    setUltimoQr(qr);
     let r = null;
     if (!local) {
       r = await api('/checkin/validate', { method: 'POST', body: { qr, eventoId, dispositivo: idDispositivo() } }).catch((e) => (e instanceof TypeError ? null : { resultado: 'INVALIDO', motivo: e.message }));
@@ -116,15 +120,49 @@ export default function Acceso() {
     return () => controles?.stop();
   }, [camara, eventoId, local, paquete]);
 
+  // RF31: la incidencia sin conexión se guarda y se envía al sincronizar
+  async function registrarIncidencia({ descripcion, tipo }) {
+    const nueva = { eventoId, descripcion, tipo, ...(ultimoQr && { qr: ultimoQr }) };
+    if (!local) {
+      try {
+        await api('/checkin/incidents', { method: 'POST', body: nueva });
+        setAviso(['ok', tipo === 'FRAUDE' ? 'Incidencia enviada al administrador.' : 'Incidencia enviada al organizador.']);
+        return true;
+      } catch (e) {
+        if (!(e instanceof TypeError)) {
+          setAviso(['', e.message]);
+          return false;
+        }
+      }
+    }
+    await guardarIncidencias([...(await incidenciasPendientes()), nueva]);
+    setAviso(['info', 'Incidencia guardada en el teléfono: se enviará al sincronizar.']);
+    return true;
+  }
+
+  // RF23: con señal se sincroniza solo cada 5 minutos
+  useEffect(() => {
+    if (local || !cola.length) return;
+    const t = setInterval(sincronizar, 5 * 60_000);
+    return () => clearInterval(t);
+  }, [local, cola]);
+
   async function sincronizar() {
     try {
+      const guardadas = await incidenciasPendientes();
+      for (const i of guardadas) await api('/checkin/incidents', { method: 'POST', body: i });
+      await guardarIncidencias([]);
+      if (!cola.length) {
+        setAviso(['ok', `${guardadas.length} incidencia(s) enviadas.`]);
+        return;
+      }
       const r = await api('/checkin/sync', { method: 'POST', body: { dispositivo: idDispositivo(), registros: cola } });
       await limpiarPendientes();
       setCola([]);
-      setAviso(r.duplicados
-        ? ['', `Sincronizado. ${r.duplicados} ticket(s) ya habían entrado por otra puerta: revisa los duplicados.`]
-        : ['ok', `Sincronizados ${r.resultados.length} ingresos sin duplicados.`]);
       await descargarLista();
+      setAviso(r.duplicados
+        ? ['', `Sincronizado. ${r.duplicados} ticket(s) ya habían entrado: quedó una incidencia para el administrador.`]
+        : ['ok', `Sincronizados ${r.resultados.length} ingresos sin duplicados.`]);
       actualizarResumen();
     } catch (e) {
       setAviso(['', e.message]);
@@ -172,7 +210,7 @@ export default function Acceso() {
             <strong>{titulo}</strong>
             {resultado.titular && <span>{resultado.tipo} · {resultado.titular}</span>}
             {resultado.resultado === 'VALIDO' && <span style={{ fontSize: 13 }}>Firma verificada · {resultado.local ? 'registrado en este teléfono' : 'registrado'} {hora(resultado.ingresoEn)}</span>}
-            {resultado.resultado === 'USADO' && <span style={{ fontSize: 13 }}>Primer ingreso: {hora(resultado.primerIngreso)}. No dejes pasar.</span>}
+            {resultado.resultado === 'USADO' && <span style={{ fontSize: 13 }}>Primer ingreso: {hora(resultado.primerIngreso)} · No dejes pasar</span>}
             {resultado.motivo && <span style={{ fontSize: 13 }}>{resultado.motivo}</span>}
           </div>
         </div>
@@ -197,10 +235,13 @@ export default function Acceso() {
         <button className="boton contorno" onClick={descargarLista} disabled={local || !eventoId}>
           <Icono nombre="descargar" tam={18} />{paquete ? 'Actualizar lista' : 'Guardar lista'}
         </button>
-        <button className="boton oscuro" onClick={sincronizar} disabled={local || !cola.length}>
+        <button className="boton oscuro" onClick={sincronizar} disabled={local}>
           <Icono nombre="sincronizar" tam={18} />Sincronizar {cola.length || ''}
         </button>
       </div>
+      <span className="ayuda">Código de este teléfono: <strong>{idDispositivo()}</strong>. El administrador lo autoriza en Admin → Dispositivos.</span>
+      <Accion titulo="Registrar incidencia" boton="Registrar" motivo={false} onEnviar={registrarIncidencia}
+        campos={[{ nombre: 'tipo', etiqueta: 'Tipo', opciones: [['PUERTA', 'No puede entrar'], ['FRAUDE', 'Posible fraude']] }, { nombre: 'descripcion', etiqueta: 'Qué pasó (se adjunta el último ticket escaneado)', minLength: 5, maxLength: 300 }]} />
       {paquete && <span className="ayuda">Lista guardada a las {hora(paquete.generadoEn)} con {paquete.tickets.length} tickets.</span>}
       <label className="casilla">
         <input type="checkbox" checked={forzarLocal} onChange={(e) => setForzarLocal(e.target.checked)} />
