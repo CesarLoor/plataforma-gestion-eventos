@@ -168,7 +168,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .anuncio-icono { flex-shrink: 0; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.7); }
 .anuncio-texto { display: flex; flex-direction: column; flex: 1 1 150px; gap: 3px; min-width: 0; font-size: 14px; line-height: 1.35; }
 .anuncio-texto strong { font-family: var(--display); font-size: 18px; letter-spacing: -0.3px; }
-.anuncio-etiqueta { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; opacity: 0.8; }
+.anuncio-etiqueta { font-size: 12px; font-weight: 600; opacity: 0.8; }
 .anuncio-accion { margin-left: auto; flex-shrink: 0; padding: 9px 14px; border-radius: 999px; background: var(--tinta); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .anuncio.tono-ambar { background: linear-gradient(120deg, #FFF3D1, #FFE7A3); border-color: #F3D27A; color: #4A3000; }
 .anuncio.tono-verde { background: linear-gradient(120deg, #DDF5E6, #BFEBD0); border-color: #9DD8B5; color: #0A3D22; }
@@ -184,8 +184,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .fecha-chip { position: absolute; left: 14px; top: 14px; display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 6px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.95); color: var(--tinta); font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; line-height: 1.1; }
 .fecha-chip strong { font-family: var(--display); font-size: 20px; letter-spacing: 0; }
-.banda.portada { background-image: radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.22), transparent 40%), linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.28)); }
-.portada-categoria { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px); font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+.portada-categoria { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px); font-size: 13px; font-weight: 700; }
 .datos-evento { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 .dato { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 16px; background: var(--superficie); }
 .dato > svg { flex-shrink: 0; width: 38px; height: 38px; padding: 9px; border-radius: 12px; background: var(--acento-suave); color: var(--acento-oscuro); }
@@ -197,6 +196,53 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .garantias li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--ok-suave); color: var(--ok-texto); font-size: 12.5px; font-weight: 600; }
 .tipo { border-radius: 18px; padding: 14px 16px; transition: border-color 0.15s, box-shadow 0.15s; }
 .tipo.elegido { box-shadow: 0 8px 22px rgba(79, 70, 229, 0.14); background: linear-gradient(120deg, #FFFFFF, var(--acento-suave)); }
+
+/* ---------- Carteles: color y patrón por categoría (los usan el catálogo, el detalle y los tickets) ---------- */
+.cat-Música { background: radial-gradient(circle at 100% 0, rgba(255, 107, 87, 0.55), transparent 55%), repeating-radial-gradient(circle at 100% 0, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 22px), #2A1B7A; }
+.cat-Gastronomía { background: radial-gradient(circle at 0 100%, rgba(245, 184, 46, 0.5), transparent 55%), radial-gradient(rgba(255, 255, 255, 0.22) 2px, transparent 2.5px) 0 0 / 20px 20px, #0F5C4A; }
+.cat-Teatro { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.11) 0 16px, transparent 16px 32px), linear-gradient(180deg, rgba(255, 140, 170, 0.35), transparent 60%), #6B2A63; }
+.cat-Universidad { background: linear-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(90deg, rgba(255, 255, 255, 0.13) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(200deg, rgba(110, 200, 255, 0.4), transparent 60%), #1F4E79; }
+.cat-Deportes { background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.12) 0 10px, transparent 10px 26px), linear-gradient(200deg, rgba(190, 240, 70, 0.4), transparent 60%), #8A3B12; }
+.cat-Otro { background: radial-gradient(rgba(255, 255, 255, 0.18) 2px, transparent 2.5px) 0 0 / 22px 22px, #3D4350; }
+
+.escaparate { margin-top: 4px; padding: 22px; border-radius: 26px; background: #14152B; color: #fff; }
+.escaparate h2 { margin: 0 0 16px; font-family: var(--display); font-size: 22px; letter-spacing: -0.4px; }
+.carteles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+.cartel-enlace { display: flex; flex-direction: column; gap: 10px; color: #fff; text-decoration: none; }
+.cartel-enlace:hover { color: #fff; }
+.cartel-enlace:not([aria-disabled='true']):hover .cartel { transform: translateY(-4px) rotate(-0.6deg); box-shadow: 0 18px 34px rgba(0, 0, 0, 0.45); }
+.cartel-enlace:focus-visible { outline-color: #fff; border-radius: 14px; }
+.cartel { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; aspect-ratio: 2 / 3; padding: 14px; border-radius: 14px; color: #fff; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); transition: transform 0.2s, box-shadow 0.2s; }
+.cartel-fecha { position: absolute; top: 12px; left: 14px; display: flex; flex-direction: column; font-size: 15px; font-weight: 700; line-height: 1; }
+.cartel-fecha strong { font-family: var(--display); font-size: clamp(44px, 11vw, 64px); line-height: 0.9; letter-spacing: -2px; }
+.cartel-titulo { margin: 0; font-family: var(--display); font-size: clamp(20px, 5.4vw, 28px); line-height: 1.02; letter-spacing: -0.6px; text-wrap: balance; }
+.cartel-ciudad { font-size: 13px; font-weight: 600; opacity: 0.92; }
+.cartel-agotado { filter: grayscale(1) brightness(0.75); }
+.cinta { position: absolute; top: 20px; right: -42px; width: 150px; padding: 5px 0; transform: rotate(45deg); background: #C81E1E; color: #fff; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.cartel-datos { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #C9CCE6; }
+.cartel-datos .fila { margin-top: 4px; }
+.cartel-datos strong { color: #fff; font-size: 15px; }
+.cartel-enlace[aria-disabled='true'] .cartel-datos { opacity: 0.6; }
+@media (min-width: 640px) { .carteles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 18px; } }
+@media (min-width: 960px) { .carteles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .escaparate { padding: 30px; } }
+
+.banda.portada { position: relative; }
+.portada-fecha { position: absolute; right: 22px; bottom: 14px; display: flex; flex-direction: column; align-items: flex-end; color: #fff; font-size: 18px; font-weight: 700; line-height: 1; }
+.portada-fecha strong { font-family: var(--display); font-size: 96px; line-height: 0.85; letter-spacing: -4px; }
+
+/* Ticket: cabecera con el color del evento, perforación con muescas y el QR debajo */
+.ticket { position: relative; border-radius: 20px; box-shadow: 0 10px 28px rgba(27, 31, 59, 0.12); }
+.ticket-cabeza { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: center; padding: 20px 20px 22px; color: #fff; }
+.ticket-fecha { display: flex; flex-direction: column; align-items: center; font-size: 15px; font-weight: 700; line-height: 1; }
+.ticket-fecha strong { font-family: var(--display); font-size: 52px; line-height: 0.9; letter-spacing: -2px; }
+.ticket-evento { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+.ticket-evento strong { font-family: var(--display); font-size: 22px; line-height: 1.05; letter-spacing: -0.4px; text-wrap: balance; }
+.ticket-tipo { grid-column: 1 / -1; justify-self: start; margin-top: 8px; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); font-size: 13px; font-weight: 700; }
+.ticket-corte { position: relative; height: 0; border-top: 2px dashed var(--borde-campo); margin: 0 18px; }
+.ticket-corte::before, .ticket-corte::after { content: ''; position: absolute; top: -15px; width: 28px; height: 28px; border-radius: 50%; background: var(--fondo); border: 1px solid var(--borde); box-shadow: inset 0 2px 4px rgba(27, 31, 59, 0.08); }
+.ticket-corte::before { left: -32px; }
+.ticket-corte::after { right: -32px; }
+.ticket.apagado .ticket-cabeza { filter: grayscale(1); }
 
 /* ---------- Estructuras compartidas por móvil y escritorio ---------- */
 .nav .nav-marca { display: none; }

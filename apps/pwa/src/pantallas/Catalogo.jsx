@@ -2,14 +2,9 @@ import { useEffect, useState } from 'react';
 import { api, dinero, fechaCorta } from '../api.js';
 import { Alerta, Icono } from '../comunes.jsx';
 import { Anuncio, Patrocinadores } from '../anuncios.jsx';
+import { Cartel } from '../cartel.jsx';
 
 const CATEGORIAS = ['Todos', 'Música', 'Gastronomía', 'Teatro', 'Universidad', 'Deportes', 'Otro'];
-const ICONO = { Música: 'musica', Gastronomía: 'comida' };
-const diaMes = (f) => ({
-  dia: new Date(f).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', day: 'numeric' }),
-  mes: new Date(f).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', month: 'short' }).replace('.', ''),
-});
-
 // Pantalla 1 · CU02, CU04 · RF06, RF07: búsqueda con filtros y cupos al momento
 export default function Catalogo() {
   const [q, setQ] = useState('');
@@ -67,36 +62,34 @@ export default function Catalogo() {
       {error && <Alerta>{error}</Alerta>}
       {!eventos && !error && <p className="cargando">Cargando eventos…</p>}
       {eventos?.length === 0 && <p className="vacio">No hay eventos con esos filtros.</p>}
-      <div className="rejilla">
-      {eventos?.map((e) => {
-        const c = cupos[e.id];
-        const agotado = c && c.disponible === 0;
-        const contenido = (
-          <>
-            <div className={`banda ${agotado ? 'agotado' : e.categoria}`} style={agotado ? { height: 68 } : undefined}>
-              {!agotado && <Icono nombre={ICONO[e.categoria] ?? 'ticket'} tam={60} grosor={1.5} />}
-              <span className="fecha-chip" aria-hidden="true"><strong>{diaMes(e.fecha).dia}</strong>{diaMes(e.fecha).mes}</span>
-              {e.categoria}
-            </div>
-            <div className="evento-cuerpo">
-              <span className="evento-nombre" style={agotado ? { color: 'var(--tenue)' } : undefined}>{e.titulo}</span>
-              <span className="evento-datos">{fechaCorta(e.fecha)} · {e.lugar}, {e.ciudad}</span>
-              <div className="fila" style={{ marginTop: 4 }}>
-                <strong style={{ fontSize: 15 }}>Desde {dinero(e.precioDesde)}</strong>
-                {c && (agotado
-                  ? <span className="insignia gris">Agotado</span>
-                  : c.disponible <= 50 ? <span className="insignia ambar">Últimos {c.disponible} cupos</span>
-                  : <span className="insignia verde">{c.disponible} disponibles</span>)}
-              </div>
-            </div>
-          </>
-        );
-        // Agotado: visible pero no comprable
-        return agotado
-          ? <div key={e.id} className="evento" aria-disabled="true">{contenido}</div>
-          : <a key={e.id} className="evento" href={`#/evento/${e.id}`}>{contenido}</a>;
-      })}
-      </div>
+      {eventos?.length > 0 && (
+        <section className="escaparate" aria-label="Eventos">
+          <h2>{eventos.length === 1 ? '1 evento' : `${eventos.length} eventos`}</h2>
+          <div className="carteles">
+            {eventos.map((e) => {
+              const c = cupos[e.id];
+              const agotado = c && c.disponible === 0;
+              const contenido = (
+                <>
+                  <Cartel titulo={e.titulo} categoria={e.categoria} fecha={e.fecha} ciudad={e.ciudad} agotado={agotado} />
+                  <div className="cartel-datos">
+                    <span>{fechaCorta(e.fecha)}</span>
+                    <span>{e.lugar}</span>
+                    <div className="fila">
+                      <strong>Desde {dinero(e.precioDesde)}</strong>
+                      {c && !agotado && (c.disponible <= 50 ? <span className="insignia ambar">Últimos {c.disponible}</span> : <span className="insignia verde">{c.disponible} libres</span>)}
+                    </div>
+                  </div>
+                </>
+              );
+              // Agotado: visible pero no comprable
+              return agotado
+                ? <div key={e.id} className="cartel-enlace" aria-disabled="true">{contenido}</div>
+                : <a key={e.id} className="cartel-enlace" href={`#/evento/${e.id}`} aria-label={`${e.titulo}, ${fechaCorta(e.fecha)}`}>{contenido}</a>;
+            })}
+          </div>
+        </section>
+      )}
       <Anuncio id="cafe" />
       <Patrocinadores titulo="Patrocinadores de la temporada" />
     </div>

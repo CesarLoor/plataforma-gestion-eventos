@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, dinero } from '../api.js';
 import { Alerta, Icono, Volver, ir } from '../comunes.jsx';
 import { Anuncio, Patrocinadores } from '../anuncios.jsx';
+import { diaMes } from '../cartel.jsx';
 
 // Pantalla 2 · CU03, CU04, CU05 · RF05, RF07, RF08, RF13
 export default function Detalle({ id, usuario }) {
@@ -55,9 +56,10 @@ export default function Detalle({ id, usuario }) {
   const fueraDeVenta = (t) => (t.ventaDesde && new Date(t.ventaDesde) > new Date()) || (t.ventaHasta && new Date(t.ventaHasta) < new Date());
   return (
     <>
-      <div className={`banda portada ${evento.categoria}`} style={{ height: 168, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 20 }}>
+      <div className={`banda portada cat-${evento.categoria}`} style={{ height: 168, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 20 }}>
         <Icono nombre={evento.categoria === 'Gastronomía' ? 'comida' : evento.categoria === 'Música' ? 'musica' : 'ticket'} tam={110} grosor={1.2} />
         <Volver a="catalogo" etiqueta="Volver al catálogo" />
+        <span className="portada-fecha" aria-hidden="true"><strong>{diaMes(evento.fecha).dia}</strong>{diaMes(evento.fecha).mes}</span>
         <span className="portada-categoria"><Icono nombre={evento.categoria === 'Gastronomía' ? 'comida' : evento.categoria === 'Música' ? 'musica' : 'ticket'} tam={16} />{evento.categoria}</span>
       </div>
       <div className="detalle-cuerpo">

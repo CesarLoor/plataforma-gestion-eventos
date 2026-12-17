@@ -4,6 +4,7 @@ import { api, fechaCorta } from '../api.js';
 import { guardarTickets, ticketsGuardados } from '../offline.js';
 import { Alerta, Icono, Sello } from '../comunes.jsx';
 import { Anuncio } from '../anuncios.jsx';
+import { categoriaDe, diaMes } from '../cartel.jsx';
 
 const ESTADOS = { VALIDO: ['solida', 'Válido · sin usar'], USADO: ['gris', 'Ya usado'], INVALIDADO: ['roja', 'Anulado'] };
 
@@ -16,11 +17,16 @@ function Ticket({ t, n, total }) {
   const numero = t.id.slice(0, 8).toUpperCase().replace(/(.{4})/, '$1-');
   return (
     <article className={`ticket${t.estado === 'VALIDO' ? '' : ' apagado'}`} aria-label={`Ticket ${n} de ${total}`}>
-      <div className="ticket-cabeza">
-        <span className="etiqueta">Entrada {t.tipo} · {n} de {total}</span>
-        <strong style={{ fontSize: 19 }}>{t.evento.titulo}</strong>
-        <span style={{ fontSize: 14, color: '#E3E4FD' }}>{fechaCorta(t.evento.fecha)} · {t.evento.lugar}, {t.evento.ciudad}</span>
+      <div className={`ticket-cabeza cat-${categoriaDe(t.evento.titulo)}`}>
+        <span className="ticket-fecha" aria-hidden="true"><strong>{diaMes(t.evento.fecha).dia}</strong>{diaMes(t.evento.fecha).mes}</span>
+        <div className="ticket-evento">
+          <strong>{t.evento.titulo}</strong>
+          <span>{fechaCorta(t.evento.fecha)}</span>
+          <span>{t.evento.lugar}, {t.evento.ciudad}</span>
+        </div>
+        <span className="ticket-tipo">{t.tipo} · {n} de {total}</span>
       </div>
+      <div className="ticket-corte" aria-hidden="true" />
       <div className="ticket-cuerpo">
         {qr && <img src={qr} alt={`Código QR firmado del ticket ${numero}`} />}
         <span className={`insignia ${clase}`} style={{ fontSize: 15, padding: '8px 14px' }}>{texto}{t.motivo ? `: ${t.motivo}` : ''}</span>
